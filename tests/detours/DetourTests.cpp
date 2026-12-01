@@ -124,6 +124,7 @@ namespace
 	__declspec(noinline) void FloatUpdate(void*, void*) { trace.push_back("float"); }
 	__declspec(noinline) void ColorUpdate(void*, void*) { trace.push_back("color"); }
 	__declspec(noinline) void WaterNormalsUpdateImpl(void*) { trace.push_back("water normals"); }
+	__declspec(noinline) void TestRefUpdate(void*, void*) { trace.push_back("test ref"); }
 
 	template <int... V>
 	void FillMaterials(HookTargets& targets, std::integer_sequence<int, V...>)
@@ -374,6 +375,9 @@ int main()
 	colorController.slots[0x27] = reinterpret_cast<void*>(&ColorUpdate);
 	targets.floatController = Ref(floatController);
 	targets.colorController = Ref(colorController);
+	FakeVtable& testRefController = NewVtable(".?AVTestRefController@@");
+	testRefController.slots[0x27] = reinterpret_cast<void*>(&TestRefUpdate);
+	targets.alphaTestRefController = Ref(testRefController);
 	FillMaterials(targets, std::make_integer_sequence<int, 14>{});
 	targets.functions[SWF_HOOK_WATER_NORMALS_UPDATE] = Rva(reinterpret_cast<const void*>(&WaterNormalsUpdateImpl));
 	CHECK(detours::VerifyCalls(SWF_CAP_MATERIAL_CALLS, image, targets));
@@ -381,7 +385,10 @@ int main()
 	for (std::uint32_t hook = SWF_HOOK_FLOAT_CONTROLLER_UPDATE; hook <= SWF_HOOK_MATERIAL_RECEIVE_VALUES; ++hook)
 		Subscribe(SWF_EVENT_CALL(hook), SWF_PHASE_POST, record);
 	Subscribe(SWF_EVENT_CALL(SWF_HOOK_WATER_NORMALS_UPDATE), SWF_PHASE_POST, record);
+	Subscribe(SWF_EVENT_CALL(SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE), SWF_PHASE_POST, record);
 	callEvents.clear();
+	Call(testRefController, 0x27, static_cast<void*>(&a), static_cast<void*>(nullptr));
+	CHECK(trace.back() == "test ref" && callEvents.back().hook == SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE);
 	Call(floatController, 0x27, static_cast<void*>(&a), static_cast<void*>(nullptr));
 	CHECK(trace.back() == "float" && callEvents.back().hook == SWF_HOOK_FLOAT_CONTROLLER_UPDATE);
 	reinterpret_cast<void (*)(void*)>(&WaterNormalsUpdateImpl)(&a);

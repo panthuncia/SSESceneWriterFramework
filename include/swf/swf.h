@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 5 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE */
+#define SWF_ABI_MINOR 6 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -346,7 +346,26 @@ typedef struct SWF_CallEvent
                                                * stores the queued normal textures into its BSWaterShaderMaterial (object +0x28)
                                                * at +0x40-+0x58 as they finish loading, the default normal map until then; every
                                                * call writes the normal scroll at +0x100-+0x11C */
-#define SWF_HOOK_COUNT 59
+/* SWF_CAP_NODE_CALLS */
+#define SWF_HOOK_REFERENCE_ENABLE 59          /* 0xa3dd90 (TESObjectREFR*, bool fadeIn, bool, handle*, uint32) -> bool: Papyrus
+                                               * Enable's; a 3D LOD type of 9 (+0x153) that a faded Disable left is reset to the
+                                               * model's inline, on the VM thread */
+/* SWF_CAP_PROPERTY_CALLS */
+#define SWF_HOOK_SET_REFRACTION 60            /* 0x14ad9c0 NiAVObject::SetRefraction (object, bool on, float power, bool). It
+                                               * recurses, so each geometry of the subtree is its own call: kTempRefraction
+                                               * through SetFlags, then on a Lighting property the refraction power stored into
+                                               * its material (+0x84) inline */
+/* SWF_CAP_MATERIAL_CALLS */
+#define SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE 61 /* BSNiAlphaPropertyTestRefController slot 0x27 (controller, data): the
+                                                      * target NiAlphaProperty's threshold (+0x32) stored inline */
+/* SWF_CAP_EFFECT_CALLS */
+#define SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA 62 /* BSEffectShaderProperty slot 0x31 (property, float alpha): material +0x54. From
+                                               * decal fades and BSShaderUtil::SetMaterialAlpha */
+#define SWF_HOOK_EFFECT_DATA_SET 63           /* 0x267da0 (BSShaderProperty*, BSEffectShaderData*): a shader property's effect
+                                               * data (+0x68), from an effect shader's attach and detach walks. The property's
+                                               * render passes are rebuilt (+0x34 = 0x7fffffff): a Lighting property gains or
+                                               * loses its membrane pass */
+#define SWF_HOOK_COUNT 64
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they

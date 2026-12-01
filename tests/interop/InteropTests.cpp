@@ -242,6 +242,7 @@ int main()
 	targets.functions[SWF_HOOK_PROPERTIES_PROJECTED_UV] = Rva(reinterpret_cast<const void*>(&EngineProperty<4>));
 	targets.functions[SWF_HOOK_SET_EXTERNAL_EMITTANCE] = Rva(reinterpret_cast<const void*>(&EngineProperty<5>));
 	targets.functions[SWF_HOOK_SKY_SET_COLOR] = Rva(reinterpret_cast<const void*>(&EngineProperty<6>));
+	targets.functions[SWF_HOOK_SET_REFRACTION] = Rva(reinterpret_cast<const void*>(&EngineProperty<7>));
 
 	// ---- Before SWF: a Detours detour on FadeUpdate, a hand-rolled hook on FadeLodLevel, a slot
 	// swap on GetRenderPasses (as CS's own engine fixes do).

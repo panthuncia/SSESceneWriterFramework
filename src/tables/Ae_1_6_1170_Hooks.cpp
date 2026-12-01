@@ -52,6 +52,9 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 			f[SWF_HOOK_ENABLE_COMMAND] = 22095;
 			f[SWF_HOOK_FLORA_HARVEST_ALPHAS] = 14867;
 			f[SWF_HOOK_WATER_NORMALS_UPDATE] = 32170;  // FUN_140520fa0
+			f[SWF_HOOK_REFERENCE_ENABLE] = 56492;
+			f[SWF_HOOK_SET_REFRACTION] = 106513;
+			f[SWF_HOOK_EFFECT_DATA_SET] = 17356;
 			return f;
 		}
 
@@ -126,6 +129,8 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 			.effectFloatController = { 255445, ".?AVBSEffectShaderPropertyFloatController@@" },
 			.effectColorController = { 255447, ".?AVBSEffectShaderPropertyColorController@@" },
 			.effectMaterial = { 255190, ".?AVBSEffectShaderMaterial@@" },
+			.alphaTestRefController = { 255449, ".?AVBSNiAlphaPropertyTestRefController@@" },
+			.effectProperty = { 254763, ".?AVBSEffectShaderProperty@@" },
 			.scene = { .flags = 0xF4, .alphaProperty = 0x120, .shaderProperty = 0x128, .alphaFlags = 0x30, .refCount = 0x8, .deleteThisSlot = 1 },
 		};
 	}

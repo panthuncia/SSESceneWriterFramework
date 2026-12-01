@@ -46,13 +46,13 @@ it does.
 | structure | NiNode's 7 child-edit implementations, the classes overriding them, and the remove-all | `SWF_EVENT_CHILD_ATTACHED`, `SWF_EVENT_CHILD_DETACHING` |
 | switch-structural | NiSwitchNode's own 7 child edits | `SWF_EVENT_SWITCH_STRUCTURAL` |
 | moves | 4 reference movers (projectiles' world updates among them) and the cells' 2 update passes | `SWF_EVENT_MOVED` |
-| fade / node / property / geometry / material calls | 41 engine functions and vtable slots (see `SWF_HOOK_*` in `swf.h`) | `SWF_EVENT_CALL(hook)`, before and after, with the arguments |
+| fade / node / property / geometry / material calls | 44 engine functions and vtable slots (see `SWF_HOOK_*` in `swf.h`) | `SWF_EVENT_CALL(hook)`, before and after, with the arguments |
 | actor calls | `Actor::SetAlpha` on 3 vtables, and 3 actor move writers | `SWF_EVENT_CALL(hook)` |
 | decal calls | the 5 edits of a `BGSDecalNode`'s decal array | `SWF_EVENT_CALL(SWF_HOOK_DECAL_ARRAY_EDIT)` |
 | LOD segment calls | object LOD's segment show, hide and show-all, at all 9 of their call sites | `SWF_EVENT_CALL(hook)` |
 | tree LOD calls | the tree LOD refill at its 2 call sites, and the instance shape's AddGroup and RemoveGroup | `SWF_EVENT_CALL(hook)` |
 | tree animation calls | the tree manager's animation list: add, remove, clear | `SWF_EVENT_CALL(hook)`; `SWF_FILTER_CALL(SWF_HOOK_TREE_ANIM_REMOVE)` |
-| effect calls | the effect shader controllers and the effect material's rewrite | `SWF_EVENT_CALL(hook)` |
+| effect calls | the effect shader controllers, the effect material's rewrite, the effect property's material alpha, and a shader property's effect data | `SWF_EVENT_CALL(hook)` |
 
 The provider checks every site before it writes any of them: store and call-site bytes, and each vtable's RTTI name. A family whose sites another plugin has already changed is left out, and its `SWF_CAP_*` bit stays clear. Each client decides from `GetCaps()` whether it can run.
 

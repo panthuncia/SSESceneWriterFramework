@@ -61,6 +61,8 @@ namespace swf::inline SWF_NAMESPACE::tables
 				.effectFloatController = At(library, ids.effectFloatController),
 				.effectColorController = At(library, ids.effectColorController),
 				.effectMaterial = At(library, ids.effectMaterial),
+				.alphaTestRefController = At(library, ids.alphaTestRefController),
+				.effectProperty = At(library, ids.effectProperty),
 				.scene = ids.scene,
 			};
 			for (std::size_t hook = 0; hook < SWF_HOOK_COUNT; ++hook) {

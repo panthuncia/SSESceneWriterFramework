@@ -64,6 +64,8 @@ namespace swf::inline SWF_NAMESPACE
 		hooking::Vtable effectFloatController;            // slot 0x27
 		hooking::Vtable effectColorController;            // slot 0x27
 		hooking::Vtable effectMaterial;                   // slot 0x02
+		hooking::Vtable alphaTestRefController;           // slot 0x27
+		hooking::Vtable effectProperty;                   // slot 0x31
 
 		SceneLayout scene;
 	};
@@ -123,6 +125,8 @@ namespace swf::inline SWF_NAMESPACE
 		VtableId effectFloatController;
 		VtableId effectColorController;
 		VtableId effectMaterial;
+		VtableId alphaTestRefController;
+		VtableId effectProperty;
 
 		SceneLayout scene;
 	};

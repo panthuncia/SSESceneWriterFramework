@@ -44,6 +44,9 @@ First release. Supports SE 1.5.97, AE 1.6.1170 and AE 1.7.104.
 - `NotifyWritten` for a plugin's own writes.
 - `SWF_HOOK_FLORA_HARVEST_ALPHAS`: a flora's harvested look, where the engine changes alpha thresholds inline.
 - `SWF_HOOK_WATER_NORMALS_UPDATE`: a water material's normal textures, which the engine stores in place as they load.
+- `SWF_HOOK_REFERENCE_ENABLE`, `SWF_HOOK_SET_REFRACTION`, `SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE`,
+  `SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA` and `SWF_HOOK_EFFECT_DATA_SET`: engine writers that store scene state inline (a faded
+  reference's LOD type, a refraction power, an alpha threshold, an effect material's alpha, a property's effect data).
 - `Write` for a plugin's scene writes: SWF makes the store between `SWF_EVENT_SCENE_WRITE`'s PRE and POST (the hidden bit, a geometry's shader and alpha properties, an alpha property's flags), so subscribers see them as they see the engine's writers.
 - `SiteCount`, `ResolveSite` and `CheckIntegrity`.
 
@@ -64,4 +67,7 @@ Within 0.x:
   that still has a parent, so a client can take the detach and the attach that follows as one move.
 - `SWF_ABI_MINOR` 5 added `SWF_HOOK_WATER_NORMALS_UPDATE` to the material calls: the water object's per-frame material
   update, which stores its normal textures into the water material in place once they load.
+- `SWF_ABI_MINOR` 6 added `SWF_HOOK_REFERENCE_ENABLE` (node calls), `SWF_HOOK_SET_REFRACTION` (property calls),
+  `SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE` (material calls), `SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA` and
+  `SWF_HOOK_EFFECT_DATA_SET` (effect calls).
 - A client asks for the minor it was built with, so it connects only to a provider at least that new.
