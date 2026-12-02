@@ -57,6 +57,7 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 			f[SWF_HOOK_EFFECT_DATA_SET] = 17356;
 			f[SWF_HOOK_ANIMATED_CELL_OBJECTS] = 39100;
 			f[SWF_HOOK_PARTICLES_JOB] = 39088;
+			f[SWF_HOOK_UPDATE_CELL_NODE] = 36995;
 			return f;
 		}
 

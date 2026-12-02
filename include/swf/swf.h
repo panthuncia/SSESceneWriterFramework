@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 7 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS, SWF_HOOK_PARTICLES_JOB */
+#define SWF_ABI_MINOR 7 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -373,7 +373,11 @@ typedef struct SWF_CallEvent
 #define SWF_HOOK_PARTICLES_JOB 65          /* 0x6d31a0 (): the "Particles" job of the main update's lists. It runs the particle
                                                * systems' updates (job list 10) and waits for them, so at its POST every system it
                                                * updated, and its world bound, is written */
-#define SWF_HOOK_COUNT 66
+#define SWF_HOOK_UPDATE_CELL_NODE 66       /* 0x659790 (NiAVObject*): one animated reference root's world update (flags
+                                               * 0x2000), a job the Animated cell object update queues for each such root. It
+                                               * writes the root's subtree transforms and bounds (particle effects' roots among
+                                               * them), then releases the job's reference: the object may be gone at POST */
+#define SWF_HOOK_COUNT 67
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they

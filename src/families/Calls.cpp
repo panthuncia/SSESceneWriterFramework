@@ -42,6 +42,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using ReferenceEnable = Hook<SWF_HOOK_REFERENCE_ENABLE, bool(void*, bool, bool, void*, std::uint32_t)>;
 		using AnimatedCellObjects = Hook<SWF_HOOK_ANIMATED_CELL_OBJECTS, void(void*)>;
 		using ParticlesJob = Hook<SWF_HOOK_PARTICLES_JOB, void()>;
+		using UpdateCellNode = Hook<SWF_HOOK_UPDATE_CELL_NODE, void(void*)>;
 
 		using PropertySetFlags = Hook<SWF_HOOK_PROPERTY_SET_FLAGS, void(void*, std::uint8_t, bool)>;
 		using PropertySetMaterial = Hook<SWF_HOOK_PROPERTY_SET_MATERIAL, void(void*, void*, bool)>;
@@ -209,6 +210,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 				DetourAt<ReferenceEnable>(plan, hooking::At(image, targets.functions[SWF_HOOK_REFERENCE_ENABLE]));
 				DetourAt<AnimatedCellObjects>(plan, hooking::At(image, targets.functions[SWF_HOOK_ANIMATED_CELL_OBJECTS]));
 				DetourAt<ParticlesJob>(plan, hooking::At(image, targets.functions[SWF_HOOK_PARTICLES_JOB]));
+				DetourAt<UpdateCellNode>(plan, hooking::At(image, targets.functions[SWF_HOOK_UPDATE_CELL_NODE]));
 				return true;
 			case SWF_CAP_PROPERTY_CALLS:
 				DetourAt<PropertySetFlags>(plan, hooking::At(image, targets.functions[SWF_HOOK_PROPERTY_SET_FLAGS]));
@@ -364,7 +366,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 		if (hook >= SWF_HOOK_FADE_ON_VISIBLE && hook <= SWF_HOOK_FADE_SET_LOD_TYPE)
 			return SWF_CAP_FADE_CALLS;
 		if ((hook >= SWF_HOOK_CELL_PLACE_REFERENCE && hook <= SWF_HOOK_BIPED_DISMEMBER_PARTITIONS) || (hook >= SWF_HOOK_HAVOK_INIT && hook <= SWF_HOOK_ENABLE_COMMAND) ||
-			hook == SWF_HOOK_REFERENCE_ENABLE || hook == SWF_HOOK_ANIMATED_CELL_OBJECTS || hook == SWF_HOOK_PARTICLES_JOB)
+			hook == SWF_HOOK_REFERENCE_ENABLE || hook == SWF_HOOK_ANIMATED_CELL_OBJECTS || hook == SWF_HOOK_PARTICLES_JOB || hook == SWF_HOOK_UPDATE_CELL_NODE)
 			return SWF_CAP_NODE_CALLS;
 		if ((hook >= SWF_HOOK_PROPERTY_SET_FLAGS && hook <= SWF_HOOK_SKY_SET_COLOR) || hook == SWF_HOOK_SET_REFRACTION)
 			return SWF_CAP_PROPERTY_CALLS;
