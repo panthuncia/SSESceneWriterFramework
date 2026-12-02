@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 7 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE */
+#define SWF_ABI_MINOR 8 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_OBJECT_UPDATE */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -377,7 +377,17 @@ typedef struct SWF_CallEvent
                                                * 0x2000), a job the Animated cell object update queues for each such root. It
                                                * writes the root's subtree transforms and bounds (particle effects' roots among
                                                * them), then releases the job's reference: the object may be gone at POST */
-#define SWF_HOOK_COUNT 67
+#define SWF_HOOK_ADD_LIGHT 67              /* 0x14a0940 ShadowSceneNode::AddLight (node, NiLight*, const LIGHT_CREATE_PARAMS*) ->
+                                               * BSLight*: makes the light's BSLight and queues it for the node's active lists
+                                               * (applied once a drawn frame). Any thread */
+#define SWF_HOOK_ADD_BSLIGHT 68            /* 0x14a0c40 ShadowSceneNode::AddLight (node, BSLight*): queues an existing BSLight */
+#define SWF_HOOK_REMOVE_LIGHT 69           /* 0x14a1250 ShadowSceneNode::RemoveLight (node, const NiPointer<BSLight>*): queues the
+                                               * light's removal, unless the node's allowLightRemoveQueues (+0x300) is clear. Also
+                                               * the path of RemoveLight (node, NiLight*) and ClearLightArrays */
+#define SWF_HOOK_OBJECT_UPDATE 70          /* 0xd1bf70 NiAVObject::Update (object, NiUpdateData*): a subtree's world update
+                                               * from its top (its downward pass, then the bounds up the parents). Every caller,
+                                               * the task pool's 3D tasks and a flickering light's update among them */
+#define SWF_HOOK_COUNT 71
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they
