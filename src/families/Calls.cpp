@@ -47,6 +47,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using AddBSLight = Hook<SWF_HOOK_ADD_BSLIGHT, void(void*, void*)>;
 		using RemoveLight = Hook<SWF_HOOK_REMOVE_LIGHT, void(void*, const void*)>;
 		using ObjectUpdate = Hook<SWF_HOOK_OBJECT_UPDATE, void(void*, void*)>;
+		using ProcessQueuedLights = Hook<SWF_HOOK_PROCESS_QUEUED_LIGHTS, void(void*)>;
 
 		using PropertySetFlags = Hook<SWF_HOOK_PROPERTY_SET_FLAGS, void(void*, std::uint8_t, bool)>;
 		using PropertySetMaterial = Hook<SWF_HOOK_PROPERTY_SET_MATERIAL, void(void*, void*, bool)>;
@@ -219,6 +220,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 				DetourAt<AddBSLight>(plan, hooking::At(image, targets.functions[SWF_HOOK_ADD_BSLIGHT]));
 				DetourAt<RemoveLight>(plan, hooking::At(image, targets.functions[SWF_HOOK_REMOVE_LIGHT]));
 				DetourAt<ObjectUpdate>(plan, hooking::At(image, targets.functions[SWF_HOOK_OBJECT_UPDATE]));
+				DetourAt<ProcessQueuedLights>(plan, hooking::At(image, targets.functions[SWF_HOOK_PROCESS_QUEUED_LIGHTS]));
 				return true;
 			case SWF_CAP_PROPERTY_CALLS:
 				DetourAt<PropertySetFlags>(plan, hooking::At(image, targets.functions[SWF_HOOK_PROPERTY_SET_FLAGS]));
@@ -375,7 +377,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 			return SWF_CAP_FADE_CALLS;
 		if ((hook >= SWF_HOOK_CELL_PLACE_REFERENCE && hook <= SWF_HOOK_BIPED_DISMEMBER_PARTITIONS) || (hook >= SWF_HOOK_HAVOK_INIT && hook <= SWF_HOOK_ENABLE_COMMAND) ||
 			hook == SWF_HOOK_REFERENCE_ENABLE || hook == SWF_HOOK_ANIMATED_CELL_OBJECTS || hook == SWF_HOOK_PARTICLES_JOB || hook == SWF_HOOK_UPDATE_CELL_NODE ||
-			(hook >= SWF_HOOK_ADD_LIGHT && hook <= SWF_HOOK_OBJECT_UPDATE))
+			(hook >= SWF_HOOK_ADD_LIGHT && hook <= SWF_HOOK_PROCESS_QUEUED_LIGHTS))
 			return SWF_CAP_NODE_CALLS;
 		if ((hook >= SWF_HOOK_PROPERTY_SET_FLAGS && hook <= SWF_HOOK_SKY_SET_COLOR) || hook == SWF_HOOK_SET_REFRACTION)
 			return SWF_CAP_PROPERTY_CALLS;

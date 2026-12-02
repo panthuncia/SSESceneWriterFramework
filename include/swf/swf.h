@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 8 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_OBJECT_UPDATE */
+#define SWF_ABI_MINOR 8 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_PROCESS_QUEUED_LIGHTS */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -387,7 +387,10 @@ typedef struct SWF_CallEvent
 #define SWF_HOOK_OBJECT_UPDATE 70          /* 0xd1bf70 NiAVObject::Update (object, NiUpdateData*): a subtree's world update
                                                * from its top (its downward pass, then the bounds up the parents). Every caller,
                                                * the task pool's 3D tasks and a flickering light's update among them */
-#define SWF_HOOK_COUNT 71
+#define SWF_HOOK_PROCESS_QUEUED_LIGHTS 71  /* 0x14a2170 ShadowSceneNode::ProcessAllQueuedLights (BSCullingProcess*): the four
+                                               * scene graphs' light queues applied to their lists, then the lights' re-walk and
+                                               * LOD fade (BSLight::CullAndFade). Once a drawn frame, on the thread drawing it */
+#define SWF_HOOK_COUNT 72
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they

@@ -62,6 +62,7 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 			f[SWF_HOOK_ADD_BSLIGHT] = 106327;
 			f[SWF_HOOK_REMOVE_LIGHT] = 106332;
 			f[SWF_HOOK_OBJECT_UPDATE] = 70251;
+			f[SWF_HOOK_PROCESS_QUEUED_LIGHTS] = 106337;
 			return f;
 		}
 
