@@ -49,6 +49,8 @@ First release. Supports SE 1.5.97, AE 1.6.1170 and AE 1.7.104.
   reference's LOD type, a refraction power, an alpha threshold, an effect material's alpha, a property's effect data).
 - `SWF_HOOK_ANIMATED_CELL_OBJECTS`: the "Animated cell object update" job, whose POST is the point where every node Havok
   drove during it, and their children, are written.
+- `SWF_HOOK_PARTICLES_JOB`: the "Particles" job, whose POST is the point where every particle system it updated, and its
+  world bound, is written.
 - `Write` for a plugin's scene writes: SWF makes the store between `SWF_EVENT_SCENE_WRITE`'s PRE and POST (the hidden bit, a geometry's shader and alpha properties, an alpha property's flags), so subscribers see them as they see the engine's writers.
 - `SiteCount`, `ResolveSite` and `CheckIntegrity`.
 
@@ -72,5 +74,5 @@ Within 0.x:
 - `SWF_ABI_MINOR` 6 added `SWF_HOOK_REFERENCE_ENABLE` (node calls), `SWF_HOOK_SET_REFRACTION` (property calls),
   `SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE` (material calls), `SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA` and
   `SWF_HOOK_EFFECT_DATA_SET` (effect calls).
-- `SWF_ABI_MINOR` 7 added `SWF_HOOK_ANIMATED_CELL_OBJECTS` (node calls).
+- `SWF_ABI_MINOR` 7 added `SWF_HOOK_ANIMATED_CELL_OBJECTS` and `SWF_HOOK_PARTICLES_JOB` (node calls).
 - A client asks for the minor it was built with, so it connects only to a provider at least that new.
