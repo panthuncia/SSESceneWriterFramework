@@ -55,6 +55,7 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 			f[SWF_HOOK_REFERENCE_ENABLE] = 56492;
 			f[SWF_HOOK_SET_REFRACTION] = 106513;
 			f[SWF_HOOK_EFFECT_DATA_SET] = 17356;
+			f[SWF_HOOK_ANIMATED_CELL_OBJECTS] = 39100;
 			return f;
 		}
 

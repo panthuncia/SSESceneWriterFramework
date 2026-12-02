@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 6 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET */
+#define SWF_ABI_MINOR 7 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -365,7 +365,12 @@ typedef struct SWF_CallEvent
                                                * data (+0x68), from an effect shader's attach and detach walks. The property's
                                                * render passes are rebuilt (+0x34 = 0x7fffffff): a Lighting property gains or
                                                * loses its membrane pass */
-#define SWF_HOOK_COUNT 64
+/* SWF_CAP_NODE_CALLS */
+#define SWF_HOOK_ANIMATED_CELL_OBJECTS 64     /* 0x6d3770 (job data): the "Animated cell object update" job of the main update's
+                                               * lists. Havok's node transforms (SWF_HOOK_HAVOK_NODE_TRANSFORM) during the call
+                                               * are those it drives; their children's world update runs inside it, so its POST
+                                               * is the point where every node it moved is written */
+#define SWF_HOOK_COUNT 65
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they
