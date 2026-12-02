@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 8 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_PROCESS_QUEUED_LIGHTS */
+#define SWF_ABI_MINOR 8 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -390,7 +390,10 @@ typedef struct SWF_CallEvent
 #define SWF_HOOK_PROCESS_QUEUED_LIGHTS 71  /* 0x14a2170 ShadowSceneNode::ProcessAllQueuedLights (BSCullingProcess*): the four
                                                * scene graphs' light queues applied to their lists, then the lights' re-walk and
                                                * LOD fade (BSLight::CullAndFade). Once a drawn frame, on the thread drawing it */
-#define SWF_HOOK_COUNT 72
+#define SWF_HOOK_CELL_LIGHT_COLORS 72      /* 0x2b4390 (TESObjectCELL*, float): a loaded cell's weather-driven colours, from the
+                                               * cell's managed-nodes job: the NiLight diffuse (+0x11C) of its references whose
+                                               * light follows the region's weather, stored inline */
+#define SWF_HOOK_COUNT 73
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they

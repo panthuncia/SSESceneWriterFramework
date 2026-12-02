@@ -65,6 +65,7 @@ namespace swf::inline SWF_NAMESPACE::tables::se_1_5_97
 			f[SWF_HOOK_REMOVE_LIGHT] = 99698;
 			f[SWF_HOOK_OBJECT_UPDATE] = 68900;
 			f[SWF_HOOK_PROCESS_QUEUED_LIGHTS] = 99703;
+			f[SWF_HOOK_CELL_LIGHT_COLORS] = 18464;
 			return f;
 		}
 

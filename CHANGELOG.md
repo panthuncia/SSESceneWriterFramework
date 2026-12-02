@@ -55,7 +55,8 @@ First release. Supports SE 1.5.97, AE 1.6.1170 and AE 1.7.104.
   writes the root's subtree bounds (particle effects' roots among them).
 - `SWF_HOOK_ADD_LIGHT`, `SWF_HOOK_ADD_BSLIGHT` and `SWF_HOOK_REMOVE_LIGHT`: the shadow scene node's light queues, so a client
   keeps its own list of the scene's lights from events. `SWF_HOOK_PROCESS_QUEUED_LIGHTS`: the point once a drawn frame where
-  the queues are applied, after the lights' makers finished writing them.
+  the queues are applied, after the lights' makers finished writing them. `SWF_HOOK_CELL_LIGHT_COLORS`: a cell job's
+  weather-driven light colours, stored inline into the NiLights.
 - `SWF_HOOK_OBJECT_UPDATE`: `NiAVObject::Update`, every subtree world update from its top (the task pool's 3D tasks, a
   flickering light's update), so a client sees the writes no job hook brackets.
 - `Write` for a plugin's scene writes: SWF makes the store between `SWF_EVENT_SCENE_WRITE`'s PRE and POST (the hidden bit, a geometry's shader and alpha properties, an alpha property's flags), so subscribers see them as they see the engine's writers.
@@ -82,7 +83,7 @@ Within 0.x:
   `SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE` (material calls), `SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA` and
   `SWF_HOOK_EFFECT_DATA_SET` (effect calls).
 - `SWF_ABI_MINOR` 7 added `SWF_HOOK_ANIMATED_CELL_OBJECTS`, `SWF_HOOK_PARTICLES_JOB` and `SWF_HOOK_UPDATE_CELL_NODE` (node calls).
-- `SWF_ABI_MINOR` 8 added `SWF_HOOK_ADD_LIGHT`, `SWF_HOOK_ADD_BSLIGHT`, `SWF_HOOK_REMOVE_LIGHT`, `SWF_HOOK_OBJECT_UPDATE` and
-  `SWF_HOOK_PROCESS_QUEUED_LIGHTS`
+- `SWF_ABI_MINOR` 8 added `SWF_HOOK_ADD_LIGHT`, `SWF_HOOK_ADD_BSLIGHT`, `SWF_HOOK_REMOVE_LIGHT`, `SWF_HOOK_OBJECT_UPDATE`,
+  `SWF_HOOK_PROCESS_QUEUED_LIGHTS` and `SWF_HOOK_CELL_LIGHT_COLORS`
   (node calls).
 - A client asks for the minor it was built with, so it connects only to a provider at least that new.
