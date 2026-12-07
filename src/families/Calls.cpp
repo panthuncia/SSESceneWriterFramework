@@ -111,6 +111,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using EffectColorControllerUpdate = Hook<SWF_HOOK_EFFECT_COLOR_CONTROLLER_UPDATE, void(void*, void*)>;
 		using EffectMaterialCopyMembers = Hook<SWF_HOOK_EFFECT_MATERIAL_COPY_MEMBERS, void(void*, void*)>;
 		using EffectSetMaterialAlpha = Hook<SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA, void(void*, float)>;
+		using EffectGetRenderPasses = Hook<SWF_HOOK_EFFECT_GET_RENDER_PASSES, void*(void*, void*, std::uint32_t, void*)>;
 		using EffectDataSet = Hook<SWF_HOOK_EFFECT_DATA_SET, void(void*, void*)>;
 
 		/// What a family hooks: detours at function starts, vtable slots swapped, and call sites.
@@ -285,6 +286,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 				SwapSlot<EffectColorControllerUpdate>(plan, image, targets.effectColorController, 0x27);
 				SwapSlot<EffectMaterialCopyMembers>(plan, image, targets.effectMaterial, 0x02);
 				SwapSlot<EffectSetMaterialAlpha>(plan, image, targets.effectProperty, 0x31);
+				SwapSlot<EffectGetRenderPasses>(plan, image, targets.effectProperty, 0x2A);
 				DetourAt<EffectDataSet>(plan, hooking::At(image, targets.functions[SWF_HOOK_EFFECT_DATA_SET]));
 				return true;
 			default:
@@ -401,7 +403,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 		if (hook >= SWF_HOOK_TREE_ANIM_ADD && hook <= SWF_HOOK_TREE_ANIM_CLEAR)
 			return SWF_CAP_TREE_ANIM_CALLS;
 		if ((hook >= SWF_HOOK_EFFECT_FLOAT_CONTROLLER_UPDATE && hook <= SWF_HOOK_EFFECT_MATERIAL_COPY_MEMBERS) || hook == SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA ||
-			hook == SWF_HOOK_EFFECT_DATA_SET)
+			hook == SWF_HOOK_EFFECT_DATA_SET || hook == SWF_HOOK_EFFECT_GET_RENDER_PASSES)
 			return SWF_CAP_EFFECT_CALLS;
 		return 0;
 	}
