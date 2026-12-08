@@ -1,5 +1,6 @@
 // The call families: engine functions hooked as SWF_EVENT_CALL(hook), PRE and POST with their
 // arguments. Signatures are the engine's, with engine types as pointers.
+#include "families/AlwaysRender.h"
 #include "families/CallHook.h"
 #include "families/DetourFamilies.h"
 
@@ -49,6 +50,12 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using ObjectUpdate = Hook<SWF_HOOK_OBJECT_UPDATE, void(void*, void*)>;
 		using ProcessQueuedLights = Hook<SWF_HOOK_PROCESS_QUEUED_LIGHTS, void(void*)>;
 		using CellLightColors = Hook<SWF_HOOK_CELL_LIGHT_COLORS, void(void*, float)>;
+		using CellPlace3D = Hook<SWF_HOOK_CELL_PLACE_3D, void(void*, void*, bool, bool)>;
+
+		using PortalGraphCommit = always_render::ListHook<SWF_HOOK_PORTAL_GRAPH_COMMIT, void(void*)>;
+		using PortalGraphAdd = always_render::ListHook<SWF_HOOK_PORTAL_GRAPH_ADD, void(void*, void*)>;
+		using PortalGraphRemove = always_render::ListHook<SWF_HOOK_PORTAL_GRAPH_REMOVE, void(void*, void*)>;
+		using PortalGraphDestroy = always_render::ListHook<SWF_HOOK_PORTAL_GRAPH_DESTROY, void(void*)>;
 
 		using PropertySetFlags = Hook<SWF_HOOK_PROPERTY_SET_FLAGS, void(void*, std::uint8_t, bool)>;
 		using PropertySetMaterial = Hook<SWF_HOOK_PROPERTY_SET_MATERIAL, void(void*, void*, bool)>;
@@ -289,6 +296,15 @@ namespace swf::inline SWF_NAMESPACE::detours
 				SwapSlot<EffectGetRenderPasses>(plan, image, targets.effectProperty, 0x2A);
 				DetourAt<EffectDataSet>(plan, hooking::At(image, targets.functions[SWF_HOOK_EFFECT_DATA_SET]));
 				return true;
+			case SWF_CAP_CELL_PLACEMENT_CALLS:
+				DetourAt<CellPlace3D>(plan, hooking::At(image, targets.functions[SWF_HOOK_CELL_PLACE_3D]));
+				return true;
+			case SWF_CAP_ALWAYS_RENDER:
+				DetourAt<PortalGraphCommit>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_COMMIT]));
+				DetourAt<PortalGraphAdd>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_ADD]));
+				DetourAt<PortalGraphRemove>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_REMOVE]));
+				DetourAt<PortalGraphDestroy>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_DESTROY]));
+				return true;
 			default:
 				return false;
 			}
@@ -319,6 +335,10 @@ namespace swf::inline SWF_NAMESPACE::detours
 				return "tree animation calls";
 			case SWF_CAP_EFFECT_CALLS:
 				return "effect calls";
+			case SWF_CAP_CELL_PLACEMENT_CALLS:
+				return "cell placement calls";
+			case SWF_CAP_ALWAYS_RENDER:
+				return "always-render";
 			default:
 				return "calls";
 			}
@@ -405,6 +425,10 @@ namespace swf::inline SWF_NAMESPACE::detours
 		if ((hook >= SWF_HOOK_EFFECT_FLOAT_CONTROLLER_UPDATE && hook <= SWF_HOOK_EFFECT_MATERIAL_COPY_MEMBERS) || hook == SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA ||
 			hook == SWF_HOOK_EFFECT_DATA_SET || hook == SWF_HOOK_EFFECT_GET_RENDER_PASSES)
 			return SWF_CAP_EFFECT_CALLS;
+		if (hook == SWF_HOOK_CELL_PLACE_3D)
+			return SWF_CAP_CELL_PLACEMENT_CALLS;
+		if (hook >= SWF_HOOK_PORTAL_GRAPH_COMMIT && hook <= SWF_HOOK_PORTAL_GRAPH_DESTROY)
+			return SWF_CAP_ALWAYS_RENDER;
 		return 0;
 	}
 }

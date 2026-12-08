@@ -66,6 +66,11 @@ namespace swf::inline SWF_NAMESPACE::tables::se_1_5_97
 			f[SWF_HOOK_OBJECT_UPDATE] = 68900;
 			f[SWF_HOOK_PROCESS_QUEUED_LIGHTS] = 99703;
 			f[SWF_HOOK_CELL_LIGHT_COLORS] = 18464;
+			f[SWF_HOOK_CELL_PLACE_3D] = 18683;
+			f[SWF_HOOK_PORTAL_GRAPH_COMMIT] = 74417;   // FUN_140d3eac0 (calls the add for each queued object, where AE inlines it)
+			f[SWF_HOOK_PORTAL_GRAPH_ADD] = 74415;      // FUN_140d3e8f0
+			f[SWF_HOOK_PORTAL_GRAPH_REMOVE] = 74416;   // FUN_140d3ea00
+			f[SWF_HOOK_PORTAL_GRAPH_DESTROY] = 74402;  // ~BSPortalGraph, FUN_140d3e190
 			return f;
 		}
 

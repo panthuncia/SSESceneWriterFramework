@@ -27,7 +27,7 @@ First release. Supports SE 1.5.97, AE 1.6.1170 and AE 1.7.104.
 |---|---|
 | Stores | hidden, switch-index, fade-reset |
 | Detours | structure, switch-structural, moves |
-| Call families | fade, node, property, geometry, material, actor, decal, LOD segment, tree LOD, tree animation, effect |
+| Call families | fade, node, property, geometry, material, actor, decal, LOD segment, tree LOD, tree animation, effect, cell placement, always-render |
 
 - The detour families' targets are Address Library ids, read from the game's own database (formats 1, 2 and 5): one set for SE, one for AE, with per-version positions for the call sites inside a function. The store tables are per-version scans.
 - Every site is verified before anything is written. A family installs whole or not at all: its call sites' stubs are placed before its detours attach and written after.
@@ -58,6 +58,9 @@ First release. Supports SE 1.5.97, AE 1.6.1170 and AE 1.7.104.
   the queues are applied, after the lights' makers finished writing them. `SWF_HOOK_CELL_LIGHT_COLORS`: a cell job's
   weather-driven light colours, stored inline into the NiLights.
 - `SWF_HOOK_EFFECT_GET_RENDER_PASSES`: an effect property's render passes, where the engine stores its fade alpha inline.
+- `SWF_HOOK_CELL_PLACE_3D`: a reference's 3D placed in its cell's rooms, from the room map and the 3D's world bound at the call.
+- `SWF_EVENT_ALWAYS_RENDER`: an object entering or leaving a portal graph's always-render list, the parentless objects the
+  graph draws after its rooms (a reference whose 3D touches two or more portals), from each of the list's 4 writers.
 - `SWF_HOOK_OBJECT_UPDATE`: `NiAVObject::Update`, every subtree world update from its top (the task pool's 3D tasks, a
   flickering light's update), so a client sees the writes no job hook brackets.
 - `Write` for a plugin's scene writes: SWF makes the store between `SWF_EVENT_SCENE_WRITE`'s PRE and POST (the hidden bit, a geometry's shader and alpha properties, an alpha property's flags), so subscribers see them as they see the engine's writers.
@@ -89,4 +92,10 @@ Within 0.x:
   (node calls).
 - `SWF_ABI_MINOR` 9 added `SWF_HOOK_EFFECT_GET_RENDER_PASSES` (effect calls): an effect property's render passes, whose
   POST is the point where the fade values it stores inline (the property's alpha) are written.
+- `SWF_ABI_MINOR` 10 added `SWF_HOOK_CELL_PLACE_3D` and its family, `SWF_CAP_CELL_PLACEMENT_CALLS`: a reference's 3D
+  placed under the room of its cell that holds its world bound centre, from every caller (the 3D attach, the cell's
+  AttachReference, actor moves). The hook is a family of its own, so another plugin's patch of it clears only that bit.
+- `SWF_ABI_MINOR` 11 added `SWF_EVENT_ALWAYS_RENDER` (`SWF_AlwaysRenderEvent`) and its family, `SWF_CAP_ALWAYS_RENDER`, with
+  the list's writers as `SWF_HOOK_PORTAL_GRAPH_COMMIT`, `_ADD`, `_REMOVE` and `_DESTROY`: one event per object whose
+  membership a writer changed, after it, from the list before and after the writer.
 - A client asks for the minor it was built with, so it connects only to a provider at least that new.

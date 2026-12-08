@@ -50,6 +50,9 @@ namespace swf::inline SWF_NAMESPACE
 			{ "tree-lod-calls", SWF_CAP_TREE_LOD_CALLS, false, &VerifyCalls<SWF_CAP_TREE_LOD_CALLS>, &InstallCalls<SWF_CAP_TREE_LOD_CALLS> },
 			{ "tree-anim-calls", SWF_CAP_TREE_ANIM_CALLS, false, &VerifyCalls<SWF_CAP_TREE_ANIM_CALLS>, &InstallCalls<SWF_CAP_TREE_ANIM_CALLS> },
 			{ "effect-calls", SWF_CAP_EFFECT_CALLS, false, &VerifyCalls<SWF_CAP_EFFECT_CALLS>, &InstallCalls<SWF_CAP_EFFECT_CALLS> },
+			{ "cell-placement-calls", SWF_CAP_CELL_PLACEMENT_CALLS, false, &VerifyCalls<SWF_CAP_CELL_PLACEMENT_CALLS>,
+				&InstallCalls<SWF_CAP_CELL_PLACEMENT_CALLS> },
+			{ "always-render", SWF_CAP_ALWAYS_RENDER, false, &VerifyCalls<SWF_CAP_ALWAYS_RENDER>, &InstallCalls<SWF_CAP_ALWAYS_RENDER> },
 		};
 	}
 
@@ -88,6 +91,8 @@ namespace swf::inline SWF_NAMESPACE
 			return SWF_CAP_SWITCH_STRUCTURAL;
 		case SWF_EVENT_MOVED:
 			return SWF_CAP_MOVES;
+		case SWF_EVENT_ALWAYS_RENDER:
+			return SWF_CAP_ALWAYS_RENDER;
 		default:
 			return ~0ull;
 		}

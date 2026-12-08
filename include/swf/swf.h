@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 9 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES */
+#define SWF_ABI_MINOR 11 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES; 10: SWF_HOOK_CELL_PLACE_3D, SWF_CAP_CELL_PLACEMENT_CALLS; 11: SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_*, SWF_CAP_ALWAYS_RENDER */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -78,6 +78,9 @@ typedef uint64_t SWF_Caps;
 #define SWF_CAP_TREE_LOD_CALLS (1ull << 14)    /* SWF_HOOK_TREE_LOD_REFILL, SWF_HOOK_INSTANCE_* */
 #define SWF_CAP_TREE_ANIM_CALLS (1ull << 15)   /* SWF_HOOK_TREE_ANIM_*, SWF_FILTER_CALL(SWF_HOOK_TREE_ANIM_REMOVE) */
 #define SWF_CAP_EFFECT_CALLS (1ull << 16)      /* SWF_HOOK_EFFECT_* */
+#define SWF_CAP_CELL_PLACEMENT_CALLS (1ull << 17) /* SWF_HOOK_CELL_PLACE_3D. A family of its own so that another plugin's patch
+                                                   * of the room placement fails only this bit, not the node calls */
+#define SWF_CAP_ALWAYS_RENDER (1ull << 18)          /* SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_* */
 
 /* Subscription phases. Function-hook events fire PRE and POST around the engine call;
  * store events fire POST only. A subscription may ask for both. */
@@ -94,6 +97,7 @@ typedef uint64_t SWF_Caps;
 #define SWF_EVENT_SWITCH_STRUCTURAL 7 /* SWF_NodeEvent, after one of NiSwitchNode's own child edits */
 #define SWF_EVENT_MOVED 8             /* SWF_MovedEvent, after an engine writer moved a reference or node */
 #define SWF_EVENT_SCENE_WRITE 9       /* SWF_SceneWriteEvent, PRE and POST around a plugin's SWF_Api::Write */
+#define SWF_EVENT_ALWAYS_RENDER 10    /* SWF_AlwaysRenderEvent, after an object entered or left a portal graph's always-render list */
 
 /* Filter ids. A filter runs before the write and may veto it. */
 #define SWF_FILTER_SHOW 1 /* SWF_ShowFilterEvent: an engine LOD store about to clear kHidden */
@@ -239,6 +243,25 @@ typedef struct SWF_MovedEvent
 	uint32_t writer;  /* SWF_MOVE_* */
 	uint32_t keyKind; /* SWF_MOVED_KEY_* */
 } SWF_MovedEvent;
+
+/* SWF_EVENT_ALWAYS_RENDER (abiMinor >= 11). A portal graph's always-render list (BSPortalGraph +0x58, count +0x68) holds
+ * objects with no parent that ShadowSceneNode::OnVisible culls after the rooms. A reference whose 3D touches two or more
+ * portals when it is placed goes there: the placement queues it (graph +0x78) and takes it out of its room, and the
+ * graph's commit moves the queue into the list. The event fires on the writer's thread, once per object whose membership
+ * changed, after the writer, with phase POST. An object that left is held by SWF until the callback returns. A graph's
+ * destructor fires `removed` for each object still listed before it runs. An edit nested in another (SE's commit calls
+ * the add) is reported by the outer one. */
+#define SWF_ALWAYS_RENDER_ADDED 0
+#define SWF_ALWAYS_RENDER_REMOVED 1
+
+typedef struct SWF_AlwaysRenderEvent
+{
+	SWF_EventHeader header;
+	void* graph;     /* BSPortalGraph* */
+	void* object;    /* NiAVObject* */
+	uint32_t change; /* SWF_ALWAYS_RENDER_ADDED or SWF_ALWAYS_RENDER_REMOVED */
+	uint32_t hook;   /* the writer: SWF_HOOK_PORTAL_GRAPH_* */
+} SWF_AlwaysRenderEvent;
 
 /* Engine call hooks. SWF_EVENT_CALL(hook) fires PRE before and POST after the engine function,
  * on the calling thread. `args` holds its arguments in order: pointers and unsigned integers
@@ -397,7 +420,22 @@ typedef struct SWF_CallEvent
 #define SWF_HOOK_EFFECT_GET_RENDER_PASSES 73 /* BSEffectShaderProperty slot 0x2A (property, geometry, uint32 flags, accumulator)
                                               * -> passes: the effect property's passes for a draw, on the thread that culls it.
                                               * The fade values it stores inline (the property's alpha) are written by its POST */
-#define SWF_HOOK_COUNT 74
+/* SWF_CAP_CELL_PLACEMENT_CALLS */
+#define SWF_HOOK_CELL_PLACE_3D 74 /* 0x2c43f0 (TESObjectCELL*, TESObjectREFR*, bool recheck, bool skipLinked): a reference's
+                                  * 3D placed in the cell's rooms. It walks the cell's room map (LOADED_CELL_DATA +0xB0) and
+                                  * attaches the 3D under the room whose shape holds its world bound centre, as that bound is at
+                                  * the call. From the 3D attach (SWF_HOOK_CELL_PLACE_REFERENCE's, at once or from the task queue),
+                                  * TESObjectCELL::AttachReference, the managed-nodes update, actor moves and RaceSexMenu */
+/* SWF_CAP_ALWAYS_RENDER: every write of a portal graph's always-render list (SWF_EVENT_ALWAYS_RENDER) */
+#define SWF_HOOK_PORTAL_GRAPH_COMMIT 75  /* 0xe15490 (BSPortalGraph*): the queued adds (+0x78) into the list, the queued removals
+                                          * (+0x90) out of it, under the graph lock. Main::Update's job and ShadowSceneNode's,
+                                          * on ShadowSceneNode +0x228 */
+#define SWF_HOOK_PORTAL_GRAPH_ADD 76     /* 0xe152b0 (BSPortalGraph*, NiAVObject*): an object added at once, if absent. The cell
+                                          * attach's category nodes */
+#define SWF_HOOK_PORTAL_GRAPH_REMOVE 77  /* 0xe153d0 (BSPortalGraph*, NiAVObject*): an object removed at once. The cell detach,
+                                          * ShadowSceneNode's removal */
+#define SWF_HOOK_PORTAL_GRAPH_DESTROY 78 /* 0xe147d0 ~BSPortalGraph (BSPortalGraph*): the list released with the graph */
+#define SWF_HOOK_COUNT 79
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they

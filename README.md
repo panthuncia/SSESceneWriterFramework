@@ -53,6 +53,8 @@ it does.
 | tree LOD calls | the tree LOD refill at its 2 call sites, and the instance shape's AddGroup and RemoveGroup | `SWF_EVENT_CALL(hook)` |
 | tree animation calls | the tree manager's animation list: add, remove, clear | `SWF_EVENT_CALL(hook)`; `SWF_FILTER_CALL(SWF_HOOK_TREE_ANIM_REMOVE)` |
 | effect calls | the effect shader controllers, the effect material's rewrite, the effect property's material alpha, and a shader property's effect data | `SWF_EVENT_CALL(hook)` |
+| cell placement calls | the placement of a reference's 3D under one of its interior cell's rooms (`AttachRef3DToMultiBoundOrPortalGraph`) | `SWF_EVENT_CALL(SWF_HOOK_CELL_PLACE_3D)` |
+| always-render | the 4 writers of a portal graph's always-render list: the commit of its queues, the add, the remove, the destructor | `SWF_EVENT_ALWAYS_RENDER` per object that entered or left; `SWF_EVENT_CALL(hook)` |
 
 The provider checks every site before it writes any of them: store and call-site bytes, and each vtable's RTTI name. A family whose sites another plugin has already changed is left out, and its `SWF_CAP_*` bit stays clear. Each client decides from `GetCaps()` whether it can run.
 
