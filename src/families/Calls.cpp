@@ -67,6 +67,8 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using SetExternalEmittance = Hook<SWF_HOOK_SET_EXTERNAL_EMITTANCE, std::uint64_t(void*, void*)>;
 		using SkySetColor = Hook<SWF_HOOK_SKY_SET_COLOR, void(void*, void*, void*, float)>;
 		using SetRefraction = Hook<SWF_HOOK_SET_REFRACTION, void(void*, bool, float, bool)>;
+		using WaterAdd = Hook<SWF_HOOK_WATER_ADD, void(void*, void*, void*, float, const void*, bool, bool)>;
+		using WaterFlowmap = Hook<SWF_HOOK_WATER_FLOWMAP, void(void*, void*, void*)>;
 
 		using GeometryAttachAlpha = Hook<SWF_HOOK_GEOMETRY_ATTACH_ALPHA, void(void*, void*)>;
 		using AlphasSetThreshold = Hook<SWF_HOOK_ALPHAS_SET_THRESHOLD, std::uint64_t(void*, void*)>;
@@ -241,6 +243,8 @@ namespace swf::inline SWF_NAMESPACE::detours
 				DetourAt<SetExternalEmittance>(plan, hooking::At(image, targets.functions[SWF_HOOK_SET_EXTERNAL_EMITTANCE]));
 				DetourAt<SkySetColor>(plan, hooking::At(image, targets.functions[SWF_HOOK_SKY_SET_COLOR]));
 				DetourAt<SetRefraction>(plan, hooking::At(image, targets.functions[SWF_HOOK_SET_REFRACTION]));
+				DetourAt<WaterAdd>(plan, hooking::At(image, targets.functions[SWF_HOOK_WATER_ADD]));
+				DetourAt<WaterFlowmap>(plan, hooking::At(image, targets.functions[SWF_HOOK_WATER_FLOWMAP]));
 				SwapSlot<LightingSetMaterialAlpha>(plan, image, targets.lightingProperty, 0x31);
 				SwapSlot<LightingGetRenderPasses>(plan, image, targets.lightingProperty, 0x2A);
 				return true;
@@ -403,7 +407,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 			hook == SWF_HOOK_REFERENCE_ENABLE || hook == SWF_HOOK_ANIMATED_CELL_OBJECTS || hook == SWF_HOOK_PARTICLES_JOB || hook == SWF_HOOK_UPDATE_CELL_NODE ||
 			(hook >= SWF_HOOK_ADD_LIGHT && hook <= SWF_HOOK_CELL_LIGHT_COLORS))
 			return SWF_CAP_NODE_CALLS;
-		if ((hook >= SWF_HOOK_PROPERTY_SET_FLAGS && hook <= SWF_HOOK_SKY_SET_COLOR) || hook == SWF_HOOK_SET_REFRACTION)
+		if ((hook >= SWF_HOOK_PROPERTY_SET_FLAGS && hook <= SWF_HOOK_SKY_SET_COLOR) || hook == SWF_HOOK_SET_REFRACTION || hook == SWF_HOOK_WATER_ADD || hook == SWF_HOOK_WATER_FLOWMAP)
 			return SWF_CAP_PROPERTY_CALLS;
 		if ((hook >= SWF_HOOK_GEOMETRY_ATTACH_ALPHA && hook <= SWF_HOOK_LAND_BLEND_PARAMS) || hook == SWF_HOOK_FLORA_HARVEST_ALPHAS)
 			return SWF_CAP_GEOMETRY_CALLS;

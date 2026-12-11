@@ -44,6 +44,8 @@ First release. Supports SE 1.5.97, AE 1.6.1170 and AE 1.7.104.
 - `NotifyWritten` for a plugin's own writes.
 - `SWF_HOOK_FLORA_HARVEST_ALPHAS`: a flora's harvested look, where the engine changes alpha thresholds inline.
 - `SWF_HOOK_WATER_NORMALS_UPDATE`: a water material's normal textures, which the engine stores in place as they load.
+- `SWF_HOOK_WATER_ADD` and `SWF_HOOK_WATER_FLOWMAP`: a water shape's setup and a cell water's flowmap setup, where the
+  engine stores its property's plane, offsets and water flags inline.
 - `SWF_HOOK_REFERENCE_ENABLE`, `SWF_HOOK_SET_REFRACTION`, `SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE`,
   `SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA` and `SWF_HOOK_EFFECT_DATA_SET`: engine writers that store scene state inline (a faded
   reference's LOD type, a refraction power, an alpha threshold, an effect material's alpha, a property's effect data).
@@ -98,4 +100,7 @@ Within 0.x:
 - `SWF_ABI_MINOR` 11 added `SWF_EVENT_ALWAYS_RENDER` (`SWF_AlwaysRenderEvent`) and its family, `SWF_CAP_ALWAYS_RENDER`, with
   the list's writers as `SWF_HOOK_PORTAL_GRAPH_COMMIT`, `_ADD`, `_REMOVE` and `_DESTROY`: one event per object whose
   membership a writer changed, after it, from the list before and after the writer.
+- `SWF_ABI_MINOR` 12 added `SWF_HOOK_WATER_ADD` and `SWF_HOOK_WATER_FLOWMAP` (property calls): `TESWaterSystem::AddWater`
+  and the cell attach's flowmap setup after it, whose POSTs are where a water shape's property holds its plane, offsets and
+  water flags. A cell's water is attached to the scene before both calls.
 - A client asks for the minor it was built with, so it connects only to a provider at least that new.

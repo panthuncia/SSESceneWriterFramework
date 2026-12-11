@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 11 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES; 10: SWF_HOOK_CELL_PLACE_3D, SWF_CAP_CELL_PLACEMENT_CALLS; 11: SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_*, SWF_CAP_ALWAYS_RENDER */
+#define SWF_ABI_MINOR 12 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES; 10: SWF_HOOK_CELL_PLACE_3D, SWF_CAP_CELL_PLACEMENT_CALLS; 11: SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_*, SWF_CAP_ALWAYS_RENDER; 12: SWF_HOOK_WATER_ADD, SWF_HOOK_WATER_FLOWMAP */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -435,7 +435,17 @@ typedef struct SWF_CallEvent
 #define SWF_HOOK_PORTAL_GRAPH_REMOVE 77  /* 0xe153d0 (BSPortalGraph*, NiAVObject*): an object removed at once. The cell detach,
                                           * ShadowSceneNode's removal */
 #define SWF_HOOK_PORTAL_GRAPH_DESTROY 78 /* 0xe147d0 ~BSPortalGraph (BSPortalGraph*): the list released with the graph */
-#define SWF_HOOK_COUNT 79
+/* SWF_CAP_PROPERTY_CALLS */
+#define SWF_HOOK_WATER_ADD 79     /* 0x523280 TESWaterSystem::AddWater (system, NiAVObject* water, TESWaterForm*, float height,
+                                   * multi-bounds, bool, bool): a water shape set up inline. Its BSWaterShaderProperty
+                                   * (shape +0x128) takes the plane (+0xA0-+0xAC) and water flags (+0x88), and the form's
+                                   * material through SetMaterial. A cell's water is attached to the scene before this
+                                   * call, so the POST is where its property is complete */
+#define SWF_HOOK_WATER_FLOWMAP 80 /* 0x5195d0 (system, TESObjectCELL*, BSGeometry* water): a cell water shape's flowmap
+                                   * set up inline, from TESObjectCELL::BeginAttach after AddWater. Its
+                                   * BSWaterShaderProperty takes the cell and flowmap offsets (+0x90-+0x9C) and the
+                                   * flowmap and blend-normals water flags (+0x88, 0x8000 and 0x10000) */
+#define SWF_HOOK_COUNT 81
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they
