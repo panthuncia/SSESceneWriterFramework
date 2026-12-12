@@ -1,5 +1,6 @@
 // Structure: NiNode's child edits as SWF_EVENT_CHILD_DETACHING (before the engine's detach, the
-// child still attached) and SWF_EVENT_CHILD_ATTACHED (after the attach). NiNode's implementations
+// child still attached), SWF_EVENT_CHILD_DETACHED (after it, the child kept alive) and
+// SWF_EVENT_CHILD_ATTACHED (after the attach). NiNode's implementations
 // are detoured rather than its vtable, so every class inheriting them is covered, and so are the
 // classes that override them (BSParticleSystemManager moves world-space particle systems,
 // BGSDecalNode detaches and sets, BSFaceGenNiNode attaches). An override that calls NiNode's
@@ -11,6 +12,9 @@
 #include "hooking/Hooks.h"
 
 #include <algorithm>
+#include <deque>
+#include <intrin.h>
+#include <optional>
 #include <vector>
 
 namespace swf::inline SWF_NAMESPACE::detours
@@ -69,12 +73,65 @@ namespace swf::inline SWF_NAMESPACE::detours
 			event.parent = parent;
 			event.child = child;
 			event.unchanged = unchanged ? 1 : 0;
-			event.flags = id == SWF_EVENT_CHILD_DETACHING && child && child == t_reparenting ? SWF_CHILD_REPARENT : 0;
+			event.flags = id != SWF_EVENT_CHILD_ATTACHED && child && child == t_reparenting ? SWF_CHILD_REPARENT : 0;
 			dispatch::Fire(event.header);
 		}
 
 		void Detaching(void* parent, void* child) { FireChild(SWF_EVENT_CHILD_DETACHING, parent, child); }
 		void Attached(void* parent, void* child, bool unchanged = false) { FireChild(SWF_EVENT_CHILD_ATTACHED, parent, child, unchanged); }
+
+		SceneLayout layout{};  // the running version's, set at install
+
+		// Around the engine's removal of one child: SWF_EVENT_CHILD_DETACHED after it, if it did remove it. The reference keeps the
+		// child's address from being another object's until the event's subscribers are done. Nothing without a subscriber.
+		class Removal
+		{
+		public:
+			Removal(void* a_node, std::uint32_t a_index) { Take(a_node, a_index); }
+			Removal(void* a_node, void* a_child)
+			{
+				if (!a_child || !Listening())
+					return;
+				const auto count = *reinterpret_cast<const std::uint16_t*>(static_cast<std::byte*>(a_node) + kChildrenFreeIdx);
+				for (std::uint32_t i = 0; i < count; ++i)
+					if (ChildAt(a_node, i) == a_child) {
+						Take(a_node, i);
+						return;
+					}
+			}
+			~Removal()
+			{
+				if (!child)
+					return;
+				if (ChildAt(node, index) != child)
+					FireChild(SWF_EVENT_CHILD_DETACHED, node, child);
+				// NiRefObject::DecRefCount: DeleteThis (a vtable slot) when the count reaches 0.
+				if (_InterlockedDecrement(Count()) == 0) {
+					using DeleteThis = void (*)(void*);
+					(*static_cast<DeleteThis* const*>(child))[layout.deleteThisSlot](child);
+				}
+			}
+			Removal(const Removal&) = delete;
+			Removal& operator=(const Removal&) = delete;
+			static bool Listening() { return *dispatch::Events().CountWord(SWF_EVENT_CHILD_DETACHED) != 0; }
+
+		private:
+			void Take(void* a_node, std::uint32_t a_index)
+			{
+				if (!Listening())
+					return;
+				node = a_node;
+				index = a_index;
+				child = ChildAt(node, index);
+				if (child)
+					_InterlockedIncrement(Count());
+			}
+			volatile long* Count() const { return reinterpret_cast<volatile long*>(static_cast<std::byte*>(child) + layout.refCount); }
+
+			void* node = nullptr;
+			void* child = nullptr;
+			std::uint32_t index = 0;
+		};
 
 		// N: 0 NiNode's implementations, 1-3 the overriding classes'.
 		template <int N>
@@ -94,6 +151,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 			static void Detach1(void* node, void* child, void* out)
 			{
 				Detaching(node, child);
+				const Removal removal(node, child);
 				detach1(node, child, out);
 			}
 
@@ -101,6 +159,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 			static void Detach2(void* node, void* child)
 			{
 				Detaching(node, child);
+				const Removal removal(node, child);
 				detach2(node, child);
 			}
 
@@ -108,6 +167,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 			static void DetachAt1(void* node, std::uint32_t index, void* out)
 			{
 				Detaching(node, ChildAt(node, index));
+				const Removal removal(node, index);
 				detachAt1(node, index, out);
 			}
 
@@ -115,6 +175,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 			static void DetachAt2(void* node, std::uint32_t index)
 			{
 				Detaching(node, ChildAt(node, index));
+				const Removal removal(node, index);
 				detachAt2(node, index);
 			}
 
@@ -125,6 +186,9 @@ namespace swf::inline SWF_NAMESPACE::detours
 				if (previous != child)
 					Detaching(node, previous);
 				{
+					std::optional<Removal> removal;
+					if (previous != child)
+						removal.emplace(node, index);
 					const ReparentScope scope(previous != child ? child : nullptr);
 					setAt1(node, index, child, out);
 				}
@@ -138,6 +202,9 @@ namespace swf::inline SWF_NAMESPACE::detours
 				if (previous != child)
 					Detaching(node, previous);
 				{
+					std::optional<Removal> removal;
+					if (previous != child)
+						removal.emplace(node, index);
 					const ReparentScope scope(previous != child ? child : nullptr);
 					setAt2(node, index, child);
 				}
@@ -173,13 +240,19 @@ namespace swf::inline SWF_NAMESPACE::detours
 		void (*removeAll)(void*) = nullptr;
 		void RemoveAllChildren(void* node)
 		{
+			std::deque<Removal> removals;  // after the engine's edit, oldest first
 			if (node) {
 				const auto freeIdx = *reinterpret_cast<const std::uint16_t*>(static_cast<std::byte*>(node) + kChildrenFreeIdx);
 				for (std::uint32_t i = 0; i < freeIdx; ++i)
-					if (void* child = ChildAt(node, i))
+					if (void* child = ChildAt(node, i)) {
 						Detaching(node, child);
+						if (Removal::Listening())
+							removals.emplace_back(node, i);
+					}
 			}
 			removeAll(node);
+			while (!removals.empty())
+				removals.pop_front();
 		}
 
 		hooking::Detour EditFor(int n, std::size_t slot, std::uintptr_t target)
@@ -325,6 +398,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 	bool InstallStructure(const hooking::Image& image, const HookTargets& targets)
 	{
 		std::vector<std::uintptr_t> hooked;
+		layout = targets.scene;
 		const auto detours = StructureDetours(image, targets, hooked);
 		if (!AllInImage(image, hooked, "structure") || !hooking::AttachAll(detours, "structure"))
 			return false;

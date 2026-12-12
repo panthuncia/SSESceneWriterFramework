@@ -51,6 +51,8 @@ namespace swf
 	template <>
 	struct EventOf<SWF_EVENT_CHILD_DETACHING> { using type = SWF_ChildEvent; };
 	template <>
+	struct EventOf<SWF_EVENT_CHILD_DETACHED> { using type = SWF_ChildEvent; };
+	template <>
 	struct EventOf<SWF_EVENT_SWITCH_STRUCTURAL> { using type = SWF_NodeEvent; };
 	template <>
 	struct EventOf<SWF_EVENT_MOVED> { using type = SWF_MovedEvent; };
