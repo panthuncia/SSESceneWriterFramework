@@ -1,7 +1,7 @@
 #pragma once
 
 // The writers of a portal graph's always-render list (SWF_CAP_ALWAYS_RENDER). Each is a call hook (SWF_EVENT_CALL, PRE and POST)
-// that also reports the list's changes as SWF_EVENT_ALWAYS_RENDER, by comparing the list before and after the writer.
+// that also reports the list's changes as SWF_EVENT_ALWAYS_RENDER, by comparing what it can change before and after it.
 
 #include "families/CallHook.h"
 
@@ -10,20 +10,47 @@
 
 namespace swf::inline SWF_NAMESPACE::always_render
 {
-	/// The list as it was before a writer: its objects, each held by SWF until Report lets it go. Not taken when nothing listens
-	/// or the writer is nested in another one on this thread.
+	/// What a thread's outermost writer, and those nested in it, can change, as it was before each of them. Every object listed then is
+	/// held by SWF until Report lets it go.
 	struct Before
 	{
-		void* graph = nullptr;
-		std::vector<void*> objects;
-		bool taken = false;
-		bool counted = false;  // Take marked this thread as inside a writer
+		/// The add and the remove change the membership of the object they are given and of no other.
+		struct Object
+		{
+			void* graph = nullptr;
+			void* object = nullptr;
+			bool listed = false;
+		};
+		struct List
+		{
+			void* graph = nullptr;
+			std::vector<void*> objects;
+		};
+		std::vector<Object> objects;
+		std::vector<List> lists;
+		bool listening = false;
 	};
 
-	/// The list before the writer runs, on the writer's thread. Marks this thread as inside a writer.
-	Before Take(void* graph);
-	/// After the writer: one event per object that entered or left, then the holds let go. Clears the mark Take set.
-	void Report(Before& before, std::uint32_t hook);
+	/// Around a list writer, on its thread: the outermost one fires the events, for the writers nested in it too.
+	class Scope
+	{
+	public:
+		/// The commit, which can change the whole list.
+		Scope(std::uint32_t hook, void* graph);
+		/// The add and the remove.
+		Scope(std::uint32_t hook, void* graph, void* object);
+		~Scope();
+		Scope(const Scope&) = delete;
+		Scope& operator=(const Scope&) = delete;
+
+	private:
+		explicit Scope(std::uint32_t hook);
+
+		std::uint32_t hook;
+		bool outermost;
+		Before before;
+	};
+
 	/// Before the graph's destructor: `removed` for each object still listed.
 	void ReportDestroy(void* graph);
 
@@ -38,28 +65,33 @@ namespace swf::inline SWF_NAMESPACE::always_render
 
 		static void Thunk(void* graph, Args... args)
 		{
-			Before before;
-			if constexpr (Hook == SWF_HOOK_PORTAL_GRAPH_DESTROY)
+			if constexpr (Hook == SWF_HOOK_PORTAL_GRAPH_DESTROY) {
 				ReportDestroy(graph);
-			else
-				before = Take(graph);
+				Run(graph, args...);
+			} else {
+				const Scope scope(Hook, graph, args...);
+				Run(graph, args...);
+			}
+		}
+
+		static void Run(void* graph, Args... args)
+		{
 			dispatch::Call call(SWF_EVENT_CALL(Hook));
 			if (call.Empty()) {
 				original(graph, args...);
-			} else {
-				SWF_CallEvent event{};
-				event.header.size = sizeof(event);
-				event.header.id = SWF_EVENT_CALL(Hook);
-				event.hook = Hook;
-				event.argCount = 1 + sizeof...(Args);
-				event.args[0] = calls::Word(graph);
-				std::uint32_t i = 1;
-				((event.args[i++] = calls::Word(args)), ...);
-				call.Pre(event.header);
-				original(graph, args...);
-				call.Post(event.header);
+				return;
 			}
-			Report(before, Hook);
+			SWF_CallEvent event{};
+			event.header.size = sizeof(event);
+			event.header.id = SWF_EVENT_CALL(Hook);
+			event.hook = Hook;
+			event.argCount = 1 + sizeof...(Args);
+			event.args[0] = calls::Word(graph);
+			std::uint32_t i = 1;
+			((event.args[i++] = calls::Word(args)), ...);
+			call.Pre(event.header);
+			original(graph, args...);
+			call.Post(event.header);
 		}
 
 		static void** OriginalSlot() { return reinterpret_cast<void**>(&original); }
