@@ -65,6 +65,8 @@ First release. Supports SE 1.5.97, AE 1.6.1170 and AE 1.7.104.
   graph draws after its rooms (a reference whose 3D touches two or more portals), from each of the list's 4 writers.
 - `SWF_EVENT_3D_LOADED`: a reference's 3D complete on the loader thread that built it, before its load task holds it and well
   before the game attaches it.
+- `SWF_EVENT_CHILD_DETACHED`: a child taken out of a node's list, after the engine's edit and only if it took the child out, with
+  the child held until the event's last callback.
 - `SWF_HOOK_OBJECT_UPDATE`: `NiAVObject::Update`, every subtree world update from its top (the task pool's 3D tasks, a
   flickering light's update), so a client sees the writes no job hook brackets.
 - `Write` for a plugin's scene writes: SWF makes the store between `SWF_EVENT_SCENE_WRITE`'s PRE and POST (the hidden bit, a geometry's shader and alpha properties, an alpha property's flags), so subscribers see them as they see the engine's writers.
@@ -108,4 +110,5 @@ Within 0.x:
 - `SWF_ABI_MINOR` 13 added `SWF_EVENT_3D_LOADED` (`SWF_Loaded3DEvent`) and its family, `SWF_CAP_LOADED_3D`: one call site in
   `QueuedReference::RunLoad3D`. A load that returned no 3D fires nothing. Also `SWF_HOOK_DISMEMBER_SHOW_ALL`
   (node calls): every dismember partition under an object shown, stored inline, as a head attach does on its loader thread.
+- `SWF_ABI_MINOR` 14 added `SWF_EVENT_CHILD_DETACHED` (`SWF_ChildEvent`) to the structure family, from the detours it has.
 - A client asks for the minor it was built with, so it connects only to a provider at least that new.

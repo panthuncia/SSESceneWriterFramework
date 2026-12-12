@@ -93,7 +93,7 @@ namespace swf::clib
 		uint32_t SiteOffset() const { return raw.siteOffset; }
 	};
 
-	/// SWF_EVENT_CHILD_ATTACHED and SWF_EVENT_CHILD_DETACHING.
+	/// SWF_EVENT_CHILD_ATTACHED, SWF_EVENT_CHILD_DETACHING and SWF_EVENT_CHILD_DETACHED.
 	class ChildEvent : public EventView<SWF_ChildEvent>
 	{
 	public:
@@ -186,6 +186,8 @@ namespace swf::clib
 	struct TypedOf<SWF_EVENT_CHILD_ATTACHED> { using type = ChildEvent; };
 	template <>
 	struct TypedOf<SWF_EVENT_CHILD_DETACHING> { using type = ChildEvent; };
+	template <>
+	struct TypedOf<SWF_EVENT_CHILD_DETACHED> { using type = ChildEvent; };
 	template <>
 	struct TypedOf<SWF_EVENT_SWITCH_STRUCTURAL> { using type = SwitchStructuralEvent; };
 	template <>

@@ -38,6 +38,18 @@ namespace
 		void* Self() { return bytes; }
 	};
 
+	// ---- A child with NiRefObject's count and DeleteThis.
+	struct FakeChild
+	{
+		void* const* vtable = nullptr;
+		volatile long count = 1;
+		bool deleted = false;
+		static void DeleteThis(void* self) { static_cast<FakeChild*>(self)->deleted = true; }
+		static inline void* const slots[] = { nullptr, reinterpret_cast<void*>(&DeleteThis) };
+		FakeChild() :
+			vtable(slots) {}
+	};
+
 	FakeNode* NodeOf(void* self) { return reinterpret_cast<FakeNode*>(self); }
 
 	// ---- The "engine" child edits (distinct bodies so the linker does not fold them).
@@ -57,7 +69,14 @@ namespace
 	}
 	__declspec(noinline) void NodeDetach2(void* self, void* child) { trace.push_back("detach2"), NodeDetach1(self, child, nullptr); }
 	__declspec(noinline) void NodeDetachAt1(void* self, std::uint32_t index, void*) { trace.push_back("detachAt1"), NodeOf(self)->children[index] = nullptr; }
-	__declspec(noinline) void NodeDetachAt2(void* self, std::uint32_t index) { trace.push_back("detachAt2"), NodeOf(self)->children[index] = nullptr; }
+	bool stranger = false;    // the next detach names an object that is no child
+	bool keepsChild = false;  // the next detach at a slot takes nothing out
+	__declspec(noinline) void NodeDetachAt2(void* self, std::uint32_t index)
+	{
+		trace.push_back("detachAt2");
+		if (!keepsChild)
+			NodeOf(self)->children[index] = nullptr;
+	}
 	__declspec(noinline) void NodeSetAt1(void* self, std::uint32_t index, void* child, void*) { trace.push_back("setAt1"), NodeOf(self)->children[index] = child; }
 	__declspec(noinline) void NodeSetAt2(void* self, std::uint32_t index, void* child) { trace.push_back("setAt2"), NodeOf(self)->children[index] = child; }
 	__declspec(noinline) void NodeRemoveAll(void* self)
@@ -220,6 +239,8 @@ int main()
 	targets.nodeOverrides = { Ref(particles), Ref(decal), Ref(faceGen) };
 	targets.removeAllChildren = Rva(reinterpret_cast<const void*>(&NodeRemoveAll));
 	targets.niSwitchNode = Ref(niSwitch);
+	targets.scene.refCount = offsetof(FakeChild, count);
+	targets.scene.deleteThisSlot = 1;
 
 	// The table names the engine's implementations. A slot holding another function of the image does not match it: the family is
 	// left out. A slot another plugin swapped first (its relay outside the image) still leads SWF to the engine's attach.
@@ -239,7 +260,7 @@ int main()
 		const auto& event = *reinterpret_cast<const SWF_ChildEvent*>(header);
 		// Before the engine's detach: the child is still in the array (or the slot is empty).
 		auto* node = NodeOf(event.parent);
-		bool present = event.child == nullptr;
+		bool present = event.child == nullptr || stranger;
 		for (void* child : node->children)
 			present |= child == event.child;
 		CHECK(present);
@@ -281,6 +302,64 @@ int main()
 	CHECK(switchEvents.size() == 1 && switchEvents[0] == switchNode.Self() && childEvents.size() == 1);
 	Call(niSwitch, 0x38, switchNode.Self(), static_cast<void*>(&a));
 	CHECK(switchEvents.size() == 2);
+
+	// ---- Detached: after the engine's edit, only for a child it took out, with the child held until the callbacks are done.
+	{
+		static std::vector<SWF_ChildEvent> detached;
+		Subscribe(SWF_EVENT_CHILD_DETACHED, SWF_PHASE_POST, [](const SWF_EventHeader* header, uintptr_t*, void*) {
+			const auto& event = *reinterpret_cast<const SWF_ChildEvent*>(header);
+			const auto* child = static_cast<const FakeChild*>(event.child);
+			CHECK(child->count > 0 && !child->deleted);
+			for (void* left : NodeOf(event.parent)->children)
+				CHECK(left != child);
+			detached.push_back(event);
+			childEvents.push_back(event);
+		});
+		const auto took = [](const std::vector<const void*>& children) {
+			bool same = detached.size() == children.size();
+			for (std::size_t i = 0; same && i < children.size(); ++i)
+				same = detached[i].child == children[i] && detached[i].header.id == SWF_EVENT_CHILD_DETACHED;
+			detached.clear();
+			return same;
+		};
+		FakeNode parent(&niNode);
+		FakeChild first, second, third, other;
+		for (FakeChild* child : { &first, &second, &third })
+			Call(niNode, 0x35, parent.Self(), static_cast<void*>(child), false);
+		stranger = true;
+		Call(niNode, 0x37, parent.Self(), static_cast<void*>(&other), static_cast<void*>(nullptr));
+		stranger = false;
+		CHECK(took({}));
+		Call(niNode, 0x37, parent.Self(), static_cast<void*>(&first), static_cast<void*>(nullptr));
+		CHECK(took({ &first }) && first.count == 1);
+		Call(niNode, 0x39, parent.Self(), std::uint32_t(0), static_cast<void*>(nullptr));  // an empty slot
+		CHECK(took({}));
+		keepsChild = true;
+		Call(niNode, 0x3A, parent.Self(), std::uint32_t(1));
+		CHECK(took({}) && second.count == 1);
+		keepsChild = false;
+		Call(niNode, 0x3A, parent.Self(), std::uint32_t(1));
+		CHECK(took({ &second }));
+		childEvents.clear();
+		Call(niNode, 0x3C, parent.Self(), std::uint32_t(2), static_cast<void*>(&second));  // SetAt(2, second) over third
+		CHECK(took({ &third }) && childEvents.size() == 3 && childEvents[0].header.id == SWF_EVENT_CHILD_DETACHING &&
+			  childEvents[1].header.id == SWF_EVENT_CHILD_DETACHED && childEvents[2].header.id == SWF_EVENT_CHILD_ATTACHED);
+		Call(niNode, 0x3C, parent.Self(), std::uint32_t(2), static_cast<void*>(&second));  // again: nothing leaves
+		CHECK(took({}));
+		Call(niNode, 0x35, parent.Self(), static_cast<void*>(&first), false);
+		reinterpret_cast<void (*)(void*)>(&NodeRemoveAll)(parent.Self());
+		CHECK(took({ &second, &first }) && second.count == 1);
+		// The list's reference was the last: the child goes after the callback, which found it alive.
+		Call(niNode, 0x35, parent.Self(), static_cast<void*>(&first), false);
+		first.count = 0;
+		Call(niNode, 0x39, parent.Self(), std::uint32_t(0), static_cast<void*>(nullptr));
+		CHECK(took({ &first }) && first.deleted);
+		// An override that calls NiNode's detach: once for each.
+		FakeNode decals(&decal);
+		Call(decal, 0x35, decals.Self(), static_cast<void*>(&second), false);
+		Call(decal, 0x38, decals.Self(), static_cast<void*>(&second));
+		CHECK(took({ &second, &second }));
+	}
 
 	// ---- Moves: four detoured writers and a patched `call [rax + 0x168]`, in a synthetic region
 	// inside an image that also covers this executable (the writers are its functions).
