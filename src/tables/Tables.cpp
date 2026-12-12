@@ -63,6 +63,8 @@ namespace swf::inline SWF_NAMESPACE::tables
 				.effectMaterial = At(library, ids.effectMaterial),
 				.alphaTestRefController = At(library, ids.alphaTestRefController),
 				.effectProperty = At(library, ids.effectProperty),
+				.loaded3DAssign = At(library, ids.loaded3DAssign),
+				.loaded3DStore = At(library, ids.loaded3DStore),
 				.scene = ids.scene,
 			};
 			for (std::size_t hook = 0; hook < SWF_HOOK_COUNT; ++hook) {
@@ -80,6 +82,8 @@ namespace swf::inline SWF_NAMESPACE::tables
 				for (std::uint32_t i = 0; i < ids.callSites[hook].count; ++i)
 					missing(ids.callSites[hook].sites[i].id, "a call site's function");
 			}
+			missing(ids.loaded3DAssign, "a hooked function");
+			missing(ids.loaded3DStore.id, "a call site's function");
 			return t;
 		}
 

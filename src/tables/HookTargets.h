@@ -66,6 +66,8 @@ namespace swf::inline SWF_NAMESPACE
 		hooking::Vtable effectMaterial;                   // slot 0x02
 		hooking::Vtable alphaTestRefController;           // slot 0x27
 		hooking::Vtable effectProperty;                   // slot 0x31
+		std::uint32_t loaded3DAssign;                     // NiPointer<NiAVObject>'s assignment from a raw pointer
+		std::uint32_t loaded3DStore;                      // QueuedReference::RunLoad3D's call of it, storing Load3D's result
 
 		SceneLayout scene;
 	};
@@ -127,6 +129,8 @@ namespace swf::inline SWF_NAMESPACE
 		VtableId effectMaterial;
 		VtableId alphaTestRefController;
 		VtableId effectProperty;
+		std::uint64_t loaded3DAssign;
+		SiteId loaded3DStore;
 
 		SceneLayout scene;
 	};

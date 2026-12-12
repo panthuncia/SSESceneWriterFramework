@@ -58,6 +58,8 @@ namespace swf
 	struct EventOf<SWF_EVENT_SCENE_WRITE> { using type = SWF_SceneWriteEvent; };
 	template <>
 	struct EventOf<SWF_EVENT_ALWAYS_RENDER> { using type = SWF_AlwaysRenderEvent; };
+	template <>
+	struct EventOf<SWF_EVENT_3D_LOADED> { using type = SWF_Loaded3DEvent; };
 	template <uint32_t Id>
 	using Event = typename EventOf<Id>::type;
 

@@ -147,6 +147,8 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 			.effectMaterial = { 255190, ".?AVBSEffectShaderMaterial@@" },
 			.alphaTestRefController = { 255449, ".?AVBSNiAlphaPropertyTestRefController@@" },
 			.effectProperty = { 254763, ".?AVBSEffectShaderProperty@@" },
+			.loaded3DAssign = 13178,             // FUN_140196360
+			.loaded3DStore = { 13019, 0xd5 },    // QueuedReference::RunLoad3D, FUN_14018e180
 			.scene = { .flags = 0xF4, .alphaProperty = 0x120, .shaderProperty = 0x128, .alphaFlags = 0x30, .refCount = 0x8, .deleteThisSlot = 1 },
 		};
 	}

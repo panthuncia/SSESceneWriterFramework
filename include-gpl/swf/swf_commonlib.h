@@ -132,6 +132,14 @@ namespace swf::clib
 		uint32_t Writer() const { return raw.writer; }
 	};
 
+	/// SWF_EVENT_3D_LOADED: a reference's 3D, built by a loader thread and not attached yet.
+	class Loaded3DEvent : public EventView<SWF_Loaded3DEvent>
+	{
+	public:
+		using EventView::EventView;
+		RE::NiAVObject* Object() const { return static_cast<RE::NiAVObject*>(raw.object); }
+	};
+
 	/// SWF_EVENT_SCENE_WRITE: a plugin's write through SWF, before and after the store.
 	class SceneWriteEvent : public EventView<SWF_SceneWriteEvent>
 	{
@@ -184,6 +192,8 @@ namespace swf::clib
 	struct TypedOf<SWF_EVENT_MOVED> { using type = MovedEvent; };
 	template <>
 	struct TypedOf<SWF_EVENT_SCENE_WRITE> { using type = SceneWriteEvent; };
+	template <>
+	struct TypedOf<SWF_EVENT_3D_LOADED> { using type = Loaded3DEvent; };
 	template <uint32_t Id>
 	using Typed = typename TypedOf<Id>::type;
 

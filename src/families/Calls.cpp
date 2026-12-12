@@ -123,6 +123,26 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using EffectGetRenderPasses = Hook<SWF_HOOK_EFFECT_GET_RENDER_PASSES, void*(void*, void*, std::uint32_t, void*)>;
 		using EffectDataSet = Hook<SWF_HOOK_EFFECT_DATA_SET, void(void*, void*)>;
 
+		/// The load task's store of Load3D's result: the event fires before the task holds the object.
+		struct Loaded3DStore
+		{
+			static inline void* (*original)(void*, void*) = nullptr;
+
+			static void* Thunk(void* slot, void* object)
+			{
+				if (object) {
+					SWF_Loaded3DEvent event{};
+					event.header.size = sizeof(event);
+					event.header.id = SWF_EVENT_3D_LOADED;
+					event.object = object;
+					dispatch::Fire(event.header);
+				}
+				return original(slot, object);
+			}
+
+			static void* ThunkAddress() { return reinterpret_cast<void*>(&Thunk); }
+		};
+
 		/// What a family hooks: detours at function starts, vtable slots swapped, and call sites.
 		struct Plan
 		{
@@ -151,6 +171,16 @@ namespace swf::inline SWF_NAMESPACE::detours
 
 		const char* NameOf(SWF_Caps family);
 
+		// One call site of `engine`, rewritten to call S's thunk, which calls on to what the site called.
+		template <class S>
+		void PatchSite(Plan& plan, const hooking::Image& image, SWF_Caps family, std::uint32_t site, std::uintptr_t engine)
+		{
+			const std::uintptr_t current = hooking::ChainedCallTarget(image, site, engine, NameOf(family));
+			S::original = reinterpret_cast<decltype(S::original)>(current);
+			plan.sites.push_back({ site, 5, S::ThunkAddress() });
+			plan.siteTargets.push_back(current);
+		}
+
 		// Every call site of the hook's function, rewritten to call a thunk of its own (H<site>), which calls on to what the site
 		// called: the engine function, or another plugin's hook there that calls on to it (as write_call<5> keeps the call it took).
 		template <template <std::uint32_t> class H, std::uint32_t... V>
@@ -163,10 +193,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 			auto patch = [&]<class S>(std::uint32_t i) {
 				if (i >= sites.count)
 					return;
-				const std::uintptr_t current = hooking::ChainedCallTarget(image, sites.offsets[i], engine, NameOf(family));
-				S::original = reinterpret_cast<decltype(S::original)>(current);
-				plan.sites.push_back({ sites.offsets[i], 5, S::ThunkAddress() });
-				plan.siteTargets.push_back(current);
+				PatchSite<S>(plan, image, family, sites.offsets[i], engine);
 			};
 			(patch.template operator()<H<V>>(V), ...);
 			plan.targets.push_back(engine);
@@ -309,6 +336,13 @@ namespace swf::inline SWF_NAMESPACE::detours
 				DetourAt<PortalGraphRemove>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_REMOVE]));
 				DetourAt<PortalGraphDestroy>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_DESTROY]));
 				return true;
+			case SWF_CAP_LOADED_3D:
+				if (readSlots) {
+					const std::uintptr_t assign = hooking::At(image, targets.loaded3DAssign);
+					PatchSite<Loaded3DStore>(plan, image, family, targets.loaded3DStore, assign);
+					plan.targets.push_back(assign);
+				}
+				return true;
 			default:
 				return false;
 			}
@@ -343,6 +377,8 @@ namespace swf::inline SWF_NAMESPACE::detours
 				return "cell placement calls";
 			case SWF_CAP_ALWAYS_RENDER:
 				return "always-render";
+			case SWF_CAP_LOADED_3D:
+				return "loaded 3D";
 			default:
 				return "calls";
 			}

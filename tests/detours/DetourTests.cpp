@@ -492,6 +492,37 @@ int main()
 		CHECK(callEvents.size() == 4);
 	}
 
+	// Loaded 3D: the event comes before the store, with the object still unstored, and a null result fires nothing. The store runs
+	// either way and its return value comes back.
+	{
+		auto* region = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+		CHECK(region);
+		// The assignment at 0x100: mov [rcx], rdx; mov rax, rcx; ret.
+		const std::uint8_t assign[] = { 0x48, 0x89, 0x11, 0x48, 0x89, 0xC8, 0xC3 };
+		std::memcpy(region + 0x100, assign, sizeof(assign));
+		// The task's step at 0x200: sub rsp, 0x28; call assign; add rsp, 0x28; ret.
+		const std::uint8_t step[] = { 0x48, 0x83, 0xEC, 0x28, 0xE8, 0xF7, 0xFE, 0xFF, 0xFF, 0x48, 0x83, 0xC4, 0x28, 0xC3 };
+		std::memcpy(region + 0x200, step, sizeof(step));
+		const hooking::Image regionImage{ reinterpret_cast<std::uintptr_t>(region), 0x1000 };
+		HookTargets load{};
+		load.loaded3DAssign = 0x180;
+		load.loaded3DStore = 0x204;
+		CHECK(!detours::VerifyCalls(SWF_CAP_LOADED_3D, regionImage, load));  // the site calls another function
+		load.loaded3DAssign = 0x100;
+		CHECK(detours::VerifyCalls(SWF_CAP_LOADED_3D, regionImage, load));
+		CHECK(detours::InstallCalls(SWF_CAP_LOADED_3D, regionImage, load));
+		static void* slot = nullptr;
+		static std::vector<std::pair<void*, void*>> seen;  // the event's object, and the slot as the callback saw it
+		Subscribe(SWF_EVENT_3D_LOADED, SWF_PHASE_POST,
+			+[](const SWF_EventHeader* event, std::uintptr_t*, void*) { seen.emplace_back(reinterpret_cast<const SWF_Loaded3DEvent*>(event)->object, slot); });
+		const auto store = reinterpret_cast<void* (*)(void*, void*)>(region + 0x200);
+		int object = 0;
+		CHECK(store(&slot, &object) == &slot && slot == &object);
+		CHECK(seen.size() == 1 && seen[0].first == &object && seen[0].second == nullptr);
+		CHECK(store(&slot, nullptr) == &slot && slot == nullptr);
+		CHECK(seen.size() == 1);
+	}
+
 	std::puts("detour families: all checks passed");
 	return 0;
 }

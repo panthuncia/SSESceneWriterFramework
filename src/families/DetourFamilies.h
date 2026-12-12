@@ -17,7 +17,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 	bool VerifyMoves(const hooking::Image& image, const HookTargets& targets);
 	bool InstallMoves(const hooking::Image& image, const HookTargets& targets);
 
-	/// The call families, by capability (SWF_CAP_FADE_CALLS ... SWF_CAP_CELL_PLACEMENT_CALLS, SWF_CAP_ALWAYS_RENDER).
+	/// The call families, by capability (SWF_CAP_FADE_CALLS ... SWF_CAP_CELL_PLACEMENT_CALLS, SWF_CAP_ALWAYS_RENDER, SWF_CAP_LOADED_3D).
 	bool VerifyCalls(SWF_Caps family, const hooking::Image& image, const HookTargets& targets);
 	bool InstallCalls(SWF_Caps family, const hooking::Image& image, const HookTargets& targets);
 
