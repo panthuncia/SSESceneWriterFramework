@@ -73,6 +73,7 @@ namespace swf::inline SWF_NAMESPACE::tables::se_1_5_97
 			f[SWF_HOOK_PORTAL_GRAPH_DESTROY] = 74402;  // ~BSPortalGraph, FUN_140d3e190
 			f[SWF_HOOK_WATER_ADD] = 31388;             // TESWaterSystem::AddWater, FUN_1404c6890
 			f[SWF_HOOK_WATER_FLOWMAP] = 31231;         // FUN_1404bcc20
+			f[SWF_HOOK_DISMEMBER_SHOW_ALL] = 69401;    // FUN_140c6b900
 			return f;
 		}
 

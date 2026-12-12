@@ -36,6 +36,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using RemoveController = Hook<SWF_HOOK_REMOVE_CONTROLLER, void(void*, void*)>;
 		using HavokNodeTransform = Hook<SWF_HOOK_HAVOK_NODE_TRANSFORM, void(void*, const void*)>;
 		using DismemberPartition = Hook<SWF_HOOK_DISMEMBER_PARTITION, void(void*, std::uint16_t, bool)>;
+		using DismemberShowAll = Hook<SWF_HOOK_DISMEMBER_SHOW_ALL, void(void*, const char*)>;
 		using BipedDismemberPartitions = Hook<SWF_HOOK_BIPED_DISMEMBER_PARTITIONS, void(void*, void*, void*, std::int32_t, bool)>;
 		using HavokInit = Hook<SWF_HOOK_HAVOK_INIT, void(void*, void*, void*)>;
 		using ReferenceDisable = Hook<SWF_HOOK_REFERENCE_DISABLE, bool(void*, bool, bool, void*, std::uint32_t)>;
@@ -247,6 +248,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 				DetourAt<HavokNodeTransform>(plan, hooking::At(image, targets.functions[SWF_HOOK_HAVOK_NODE_TRANSFORM]));
 				DetourAt<DismemberPartition>(plan, hooking::At(image, targets.functions[SWF_HOOK_DISMEMBER_PARTITION]));
 				DetourAt<BipedDismemberPartitions>(plan, hooking::At(image, targets.functions[SWF_HOOK_BIPED_DISMEMBER_PARTITIONS]));
+				DetourAt<DismemberShowAll>(plan, hooking::At(image, targets.functions[SWF_HOOK_DISMEMBER_SHOW_ALL]));
 				DetourAt<HavokInit>(plan, hooking::At(image, targets.functions[SWF_HOOK_HAVOK_INIT]));
 				DetourAt<ReferenceDisable>(plan, hooking::At(image, targets.functions[SWF_HOOK_REFERENCE_DISABLE]));
 				DetourAt<EnableCommand>(plan, hooking::At(image, targets.functions[SWF_HOOK_ENABLE_COMMAND]));
@@ -441,6 +443,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 			return SWF_CAP_FADE_CALLS;
 		if ((hook >= SWF_HOOK_CELL_PLACE_REFERENCE && hook <= SWF_HOOK_BIPED_DISMEMBER_PARTITIONS) || (hook >= SWF_HOOK_HAVOK_INIT && hook <= SWF_HOOK_ENABLE_COMMAND) ||
 			hook == SWF_HOOK_REFERENCE_ENABLE || hook == SWF_HOOK_ANIMATED_CELL_OBJECTS || hook == SWF_HOOK_PARTICLES_JOB || hook == SWF_HOOK_UPDATE_CELL_NODE ||
+			hook == SWF_HOOK_DISMEMBER_SHOW_ALL ||
 			(hook >= SWF_HOOK_ADD_LIGHT && hook <= SWF_HOOK_CELL_LIGHT_COLORS))
 			return SWF_CAP_NODE_CALLS;
 		if ((hook >= SWF_HOOK_PROPERTY_SET_FLAGS && hook <= SWF_HOOK_SKY_SET_COLOR) || hook == SWF_HOOK_SET_REFRACTION || hook == SWF_HOOK_WATER_ADD || hook == SWF_HOOK_WATER_FLOWMAP)

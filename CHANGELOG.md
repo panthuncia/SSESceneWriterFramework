@@ -106,5 +106,6 @@ Within 0.x:
   and the cell attach's flowmap setup after it, whose POSTs are where a water shape's property holds its plane, offsets and
   water flags. A cell's water is attached to the scene before both calls.
 - `SWF_ABI_MINOR` 13 added `SWF_EVENT_3D_LOADED` (`SWF_Loaded3DEvent`) and its family, `SWF_CAP_LOADED_3D`: one call site in
-  `QueuedReference::RunLoad3D`. A load that returned no 3D fires nothing.
+  `QueuedReference::RunLoad3D`. A load that returned no 3D fires nothing. Also `SWF_HOOK_DISMEMBER_SHOW_ALL`
+  (node calls): every dismember partition under an object shown, stored inline, as a head attach does on its loader thread.
 - A client asks for the minor it was built with, so it connects only to a provider at least that new.
