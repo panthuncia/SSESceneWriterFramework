@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 14 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES; 10: SWF_HOOK_CELL_PLACE_3D, SWF_CAP_CELL_PLACEMENT_CALLS; 11: SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_*, SWF_CAP_ALWAYS_RENDER; 12: SWF_HOOK_WATER_ADD, SWF_HOOK_WATER_FLOWMAP; 13: SWF_EVENT_3D_LOADED, SWF_CAP_LOADED_3D, SWF_HOOK_DISMEMBER_SHOW_ALL; 14: SWF_EVENT_CHILD_DETACHED */
+#define SWF_ABI_MINOR 15 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES; 10: SWF_HOOK_CELL_PLACE_3D, SWF_CAP_CELL_PLACEMENT_CALLS; 11: SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_*, SWF_CAP_ALWAYS_RENDER; 12: SWF_HOOK_WATER_ADD, SWF_HOOK_WATER_FLOWMAP; 13: SWF_EVENT_3D_LOADED, SWF_CAP_LOADED_3D, SWF_HOOK_DISMEMBER_SHOW_ALL; 14: SWF_EVENT_CHILD_DETACHED; 15: SWF_EVENT_CHILDREN_COMPACTED, SWF_EVENT_MULTIBOUND_MOVED */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -64,9 +64,9 @@ typedef uint64_t SWF_Caps;
 #define SWF_CAP_HIDDEN (1ull << 0)       /* SWF_EVENT_HIDDEN, SWF_FILTER_SHOW */
 #define SWF_CAP_SWITCH_INDEX (1ull << 1) /* SWF_EVENT_SWITCH_INDEX */
 #define SWF_CAP_FADE_RESET (1ull << 2)   /* SWF_EVENT_FADE_RESET */
-#define SWF_CAP_STRUCTURE (1ull << 3)          /* SWF_EVENT_CHILD_ATTACHED, SWF_EVENT_CHILD_DETACHING, SWF_EVENT_CHILD_DETACHED */
+#define SWF_CAP_STRUCTURE (1ull << 3)          /* SWF_EVENT_CHILD_ATTACHED, SWF_EVENT_CHILD_DETACHING, SWF_EVENT_CHILD_DETACHED, SWF_EVENT_CHILDREN_COMPACTED */
 #define SWF_CAP_SWITCH_STRUCTURAL (1ull << 4)  /* SWF_EVENT_SWITCH_STRUCTURAL */
-#define SWF_CAP_MOVES (1ull << 5)              /* SWF_EVENT_MOVED */
+#define SWF_CAP_MOVES (1ull << 5)              /* SWF_EVENT_MOVED, SWF_EVENT_MULTIBOUND_MOVED */
 #define SWF_CAP_FADE_CALLS (1ull << 6)         /* SWF_HOOK_FADE_* */
 #define SWF_CAP_NODE_CALLS (1ull << 7)         /* SWF_HOOK_CELL_*, collision (and SWF_HOOK_HAVOK_INIT), controllers, dismember */
 #define SWF_CAP_PROPERTY_CALLS (1ull << 8)     /* SWF_HOOK_PROPERTY_*, SWF_HOOK_LIGHTING_*, emittance */
@@ -101,6 +101,8 @@ typedef uint64_t SWF_Caps;
 #define SWF_EVENT_ALWAYS_RENDER 10    /* SWF_AlwaysRenderEvent, after an object entered or left a portal graph's always-render list */
 #define SWF_EVENT_3D_LOADED 11        /* SWF_Loaded3DEvent, after a loader thread built a reference's 3D */
 #define SWF_EVENT_CHILD_DETACHED 12   /* SWF_ChildEvent, after an NiNode child edit took `child` out of `parent`'s list (abiMinor >= 14) */
+#define SWF_EVENT_CHILDREN_COMPACTED 13 /* SWF_NodeEvent, after the engine closed the gaps in a node's child list (abiMinor >= 15) */
+#define SWF_EVENT_MULTIBOUND_MOVED 14 /* SWF_NodeEvent, after a multibound node's world bound became another one (abiMinor >= 15) */
 
 /* Filter ids. A filter runs before the write and may veto it. */
 #define SWF_FILTER_SHOW 1 /* SWF_ShowFilterEvent: an engine LOD store about to clear kHidden */
@@ -234,6 +236,11 @@ typedef struct SWF_NodeEvent
 	SWF_EventHeader header;
 	void* node;
 } SWF_NodeEvent;
+
+/* SWF_EVENT_CHILDREN_COMPACTED fires only when a child is in another slot than before. The children, their order and their parent are the
+ * same, and no child edit reports it. NiAVObject's own parent index isn't set yet: the list is what says the slots.
+ * SWF_EVENT_MULTIBOUND_MOVED fires only for a write that changed the bound, in BSMultiBoundNode's UpdateWorldBound, which every update
+ * pass of such a node runs. Some nodes get theirs from an update whose top is another object, after that object's own writes. */
 
 /* Writers of SWF_EVENT_MOVED. */
 #define SWF_MOVE_ANIMATION_GRAPH_PLACE 0  /* FUN_14066afa0: the animation graph placed a reference */

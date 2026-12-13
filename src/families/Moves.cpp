@@ -1,4 +1,5 @@
-// Moves: the engine writers that move references and nodes, as SWF_EVENT_MOVED after each.
+// Moves: the engine writers that move references and nodes, as SWF_EVENT_MOVED after each, and the one
+// that sets a multibound node's world bound, as SWF_EVENT_MULTIBOUND_MOVED.
 #include "families/DetourFamilies.h"
 
 #include "core/Dispatch.h"
@@ -59,6 +60,24 @@ namespace swf::inline SWF_NAMESPACE::detours
 		{
 			projectileUpdate3D(projectile);
 			Moved(projectile, SWF_MOVE_PROJECTILE_3D);
+		}
+
+		// BSMultiBoundNode::UpdateWorldBound: from the multibound's shape, or from the children when it has none.
+		void (*multiBoundUpdate)(void*) = nullptr;
+		void MultiBoundUpdate(void* node)
+		{
+			constexpr std::size_t kWorldBound = 0xE4;  // NiAVObject's, four floats
+			const auto* bound = static_cast<const std::byte*>(node) + kWorldBound;
+			std::byte before[16];
+			std::memcpy(before, bound, sizeof(before));
+			multiBoundUpdate(node);
+			if (!*dispatch::Events().CountWord(SWF_EVENT_MULTIBOUND_MOVED) || !std::memcmp(before, bound, sizeof(before)))
+				return;
+			SWF_NodeEvent event{};
+			event.header.size = sizeof(event);
+			event.header.id = SWF_EVENT_MULTIBOUND_MOVED;
+			event.node = node;
+			dispatch::Fire(event.header);
 		}
 
 		using Update = void (*)(void*, void*, std::uint32_t);
@@ -124,11 +143,13 @@ namespace swf::inline SWF_NAMESPACE::detours
 			reference3DPosition = reinterpret_cast<decltype(reference3DPosition)>(hooking::At(image, targets.reference3DPosition));
 			graphAnimation = reinterpret_cast<decltype(graphAnimation)>(hooking::At(image, targets.graphAnimation));
 			projectileUpdate3D = reinterpret_cast<decltype(projectileUpdate3D)>(hooking::At(image, targets.projectileUpdate3D));
+			multiBoundUpdate = reinterpret_cast<decltype(multiBoundUpdate)>(hooking::At(image, targets.multiBoundUpdate));
 			return {
 				{ reinterpret_cast<void**>(&animationGraphPlace), reinterpret_cast<void*>(&AnimationGraphPlace) },
 				{ reinterpret_cast<void**>(&reference3DPosition), reinterpret_cast<void*>(&Reference3DPosition) },
 				{ reinterpret_cast<void**>(&graphAnimation), reinterpret_cast<void*>(&GraphAnimation) },
 				{ reinterpret_cast<void**>(&projectileUpdate3D), reinterpret_cast<void*>(&ProjectileUpdate3D) },
+				{ reinterpret_cast<void**>(&multiBoundUpdate), reinterpret_cast<void*>(&MultiBoundUpdate) },
 			};
 		}
 	}
@@ -140,7 +161,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 			if (!SiteOriginal(image, targets, site, original))
 				return false;
 		}
-		for (const std::uint32_t offset : { targets.animationGraphPlace, targets.reference3DPosition, targets.graphAnimation, targets.projectileUpdate3D })
+		for (const std::uint32_t offset : { targets.animationGraphPlace, targets.reference3DPosition, targets.graphAnimation, targets.projectileUpdate3D, targets.multiBoundUpdate })
 			if (!hooking::InImage(image, hooking::At(image, offset)))
 				return false;
 		return true;
@@ -166,7 +187,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 		if (!hooking::AttachAll(MoveDetours(image, targets), "moves"))
 			return false;
 		pending.Commit();
-		log::Info("moves: 4 writers detoured, {} update passes patched", targets.selectiveUpdateCalls.size());
+		log::Info("moves: 5 writers detoured, {} update passes patched", targets.selectiveUpdateCalls.size());
 		return true;
 	}
 }

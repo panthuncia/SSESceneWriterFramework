@@ -105,6 +105,14 @@ namespace swf::clib
 		bool Unchanged() const { return raw.unchanged != 0; }
 	};
 
+	/// SWF_EVENT_CHILDREN_COMPACTED: a node whose children are in other slots. SWF_EVENT_MULTIBOUND_MOVED: a multibound node with another bound.
+	class NodeEvent : public EventView<SWF_NodeEvent>
+	{
+	public:
+		using EventView::EventView;
+		RE::NiNode* Node() const { return static_cast<RE::NiNode*>(raw.node); }
+	};
+
 	/// SWF_EVENT_SWITCH_STRUCTURAL: one of a switch node's own child edits.
 	class SwitchStructuralEvent : public EventView<SWF_NodeEvent>
 	{
@@ -188,6 +196,10 @@ namespace swf::clib
 	struct TypedOf<SWF_EVENT_CHILD_DETACHING> { using type = ChildEvent; };
 	template <>
 	struct TypedOf<SWF_EVENT_CHILD_DETACHED> { using type = ChildEvent; };
+	template <>
+	struct TypedOf<SWF_EVENT_CHILDREN_COMPACTED> { using type = NodeEvent; };
+	template <>
+	struct TypedOf<SWF_EVENT_MULTIBOUND_MOVED> { using type = NodeEvent; };
 	template <>
 	struct TypedOf<SWF_EVENT_SWITCH_STRUCTURAL> { using type = SwitchStructuralEvent; };
 	template <>

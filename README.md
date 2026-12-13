@@ -43,9 +43,9 @@ it does.
 | hidden | 464 stores to `NiAVObject::flags` (+0xF4) that can change bit 0 | `SWF_EVENT_HIDDEN`; `SWF_FILTER_SHOW` at the 4 LOD show stores |
 | switch-index | 10 stores to `NiSwitchNode::index` (+0x12C) | `SWF_EVENT_SWITCH_INDEX` (on change) |
 | fade-reset | 13 inline `BSFadeNode::currentFade` (+0x130) resets | `SWF_EVENT_FADE_RESET` |
-| structure | NiNode's 7 child-edit implementations, the classes overriding them, and the remove-all | `SWF_EVENT_CHILD_ATTACHED`, `SWF_EVENT_CHILD_DETACHING`, `SWF_EVENT_CHILD_DETACHED` |
+| structure | NiNode's 7 child-edit implementations, the classes overriding them, the remove-all, and the closing of a child list's gaps | `SWF_EVENT_CHILD_ATTACHED`, `SWF_EVENT_CHILD_DETACHING`, `SWF_EVENT_CHILD_DETACHED`, `SWF_EVENT_CHILDREN_COMPACTED` |
 | switch-structural | NiSwitchNode's own 7 child edits | `SWF_EVENT_SWITCH_STRUCTURAL` |
-| moves | 4 reference movers (projectiles' world updates among them) and the cells' 2 update passes | `SWF_EVENT_MOVED` |
+| moves | 4 reference movers (projectiles' world updates among them) the cells' 2 update passes, and the multibound nodes' bound update | `SWF_EVENT_MOVED`; `SWF_EVENT_MULTIBOUND_MOVED` |
 | fade / node / property / geometry / material calls | 44 engine functions and vtable slots (see `SWF_HOOK_*` in `swf.h`) | `SWF_EVENT_CALL(hook)`, before and after, with the arguments |
 | actor calls | `Actor::SetAlpha` on 3 vtables, and 3 actor move writers | `SWF_EVENT_CALL(hook)` |
 | decal calls | the 5 edits of a `BGSDecalNode`'s decal array | `SWF_EVENT_CALL(SWF_HOOK_DECAL_ARRAY_EDIT)` |

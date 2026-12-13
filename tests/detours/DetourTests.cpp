@@ -10,8 +10,10 @@
 
 #include <Windows.h>
 
+#include <algorithm>
 #include <bit>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -86,6 +88,17 @@ namespace
 		for (auto& slot : node->children)
 			slot = nullptr;
 		node->FreeIdx() = 0;
+	}
+	/** @brief Takes the child list (+0x110 of its node), as the engine's does. */
+	__declspec(noinline) void CompactList(void* list)
+	{
+		trace.push_back("compact");
+		auto* node = NodeOf(static_cast<std::byte*>(list) - 0x110);
+		std::uint16_t count = 0;
+		for (std::uint16_t i = 0; i < node->FreeIdx(); ++i)
+			if (void* child = std::exchange(node->children[i], nullptr))
+				node->children[count++] = child;
+		node->FreeIdx() = count;
 	}
 	__declspec(noinline) void DecalDetach2(void* self, void* child) { trace.push_back("decal-detach2"), NodeDetach1(self, child, nullptr); }
 	__declspec(noinline) void SwitchAttach(void* self, void* child, bool first) { trace.push_back("switch-attach"), NodeAttach(self, child, first); }
@@ -238,6 +251,7 @@ int main()
 	targets.niNode = Ref(niNode);
 	targets.nodeOverrides = { Ref(particles), Ref(decal), Ref(faceGen) };
 	targets.removeAllChildren = Rva(reinterpret_cast<const void*>(&NodeRemoveAll));
+	targets.compactChildren = Rva(reinterpret_cast<const void*>(&CompactList));
 	targets.niSwitchNode = Ref(niSwitch);
 	targets.scene.refCount = offsetof(FakeChild, count);
 	targets.scene.deleteThisSlot = 1;
@@ -361,7 +375,36 @@ int main()
 		CHECK(took({ &second, &second }));
 	}
 
-	// ---- Moves: four detoured writers and a patched `call [rax + 0x168]`, in a synthetic region
+	// ---- Compacted: after the engine closed gaps, only when a child is in another slot for it, and no child edit of its own.
+	{
+		static std::vector<std::pair<const void*, const void*>> compacted;  // the node, and its first child as the callback saw it
+		Subscribe(SWF_EVENT_CHILDREN_COMPACTED, SWF_PHASE_POST, [](const SWF_EventHeader* header, uintptr_t*, void*) {
+			void* node = reinterpret_cast<const SWF_NodeEvent*>(header)->node;
+			compacted.emplace_back(node, NodeOf(node)->children[0]);
+		});
+		const auto compact = reinterpret_cast<void (*)(void*)>(&CompactList);
+		FakeNode parent(&niNode);
+		FakeChild first, second;
+		const auto run = [&](std::initializer_list<void*> children) {
+			std::ranges::fill(parent.children, nullptr);
+			std::ranges::copy(children, parent.children);
+			parent.FreeIdx() = static_cast<std::uint16_t>(children.size());
+			childEvents.clear();
+			compacted.clear();
+			compact(parent.bytes + 0x110);
+			CHECK(trace.back() == "compact" && childEvents.empty());
+		};
+		run({});
+		CHECK(compacted.empty());
+		run({ &first, &second, nullptr });
+		CHECK(compacted.empty() && parent.FreeIdx() == 2);
+		run({ nullptr, nullptr });
+		CHECK(compacted.empty());
+		run({ nullptr, &first, nullptr, &second });
+		CHECK(compacted.size() == 1 && compacted[0].first == parent.Self() && compacted[0].second == &first && parent.children[1] == &second);
+	}
+
+	// ---- Moves: five detoured writers and a patched `call [rax + 0x168]`, in a synthetic region
 	// inside an image that also covers this executable (the writers are its functions).
 	{
 		auto* region = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
@@ -376,8 +419,12 @@ int main()
 		const std::uint8_t pass[] = { 0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0x01, 0xFF, 0x90, 0x68, 0x01, 0x00, 0x00, 0x48, 0x83, 0xC4, 0x28, 0xC3 };
 		std::memcpy(region + 0x400, pass, sizeof(pass));
 		std::memcpy(region + 0x500, pass, sizeof(pass));
+		// The multibound node's update: mov dword [rcx + 0xE4], 1.0f; ret
+		const std::uint8_t bound[] = { 0xC7, 0x81, 0xE4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3F, 0xC3 };
+		std::memcpy(region + 0x700, bound, sizeof(bound));
 		const hooking::Image regionImage{ reinterpret_cast<std::uintptr_t>(region), 0x1000 };
 		HookTargets moves = targets;
+		moves.multiBoundUpdate = 0x700;
 		moves.animationGraphPlace = 0x100;
 		moves.reference3DPosition = 0x200;
 		moves.graphAnimation = 0x300;
@@ -413,6 +460,16 @@ int main()
 		CHECK(updates == 2 && movedEvents.size() == 5 && movedEvents[4].key == mover.Self() && movedEvents[4].keyKind == SWF_MOVED_KEY_NODE);
 		reinterpret_cast<void (*)(void*)>(region + 0x500)(mover.Self());
 		CHECK(updates == 3 && movedEvents.size() == 6 && movedEvents[5].writer == SWF_MOVE_SELECTIVE_UPDATE);
+
+		// A multibound node's bound: only a write that changes it.
+		static std::vector<void*> bounds;
+		Subscribe(SWF_EVENT_MULTIBOUND_MOVED, SWF_PHASE_POST, [](const SWF_EventHeader* header, uintptr_t*, void*) {
+			bounds.push_back(reinterpret_cast<const SWF_NodeEvent*>(header)->node);
+		});
+		reinterpret_cast<void (*)(void*)>(region + 0x700)(mover.Self());
+		CHECK(bounds.size() == 1 && bounds[0] == mover.Self());
+		reinterpret_cast<void (*)(void*)>(region + 0x700)(mover.Self());
+		CHECK(bounds.size() == 1);
 
 		// A projectile's world update: the projectile is the key.
 		reinterpret_cast<void (*)(void*)>(region + 0x600)(&reference);

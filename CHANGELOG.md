@@ -67,6 +67,10 @@ First release. Supports SE 1.5.97, AE 1.6.1170 and AE 1.7.104.
   before the game attaches it.
 - `SWF_EVENT_CHILD_DETACHED`: a child taken out of a node's list, after the engine's edit and only if it took the child out, with
   the child held until the event's last callback.
+- `SWF_EVENT_CHILDREN_COMPACTED`: the engine closed the gaps in a node's child list (a worn model's after its parts came off),
+  which moves children to other slots and is no child edit.
+- `SWF_EVENT_MULTIBOUND_MOVED`: a multibound node's world bound became another one, whatever the update's top was: the bounds of
+  the cells' object LOD nodes follow from a neighbour's update.
 - `SWF_HOOK_OBJECT_UPDATE`: `NiAVObject::Update`, every subtree world update from its top (the task pool's 3D tasks, a
   flickering light's update), so a client sees the writes no job hook brackets.
 - `Write` for a plugin's scene writes: SWF makes the store between `SWF_EVENT_SCENE_WRITE`'s PRE and POST (the hidden bit, a geometry's shader and alpha properties, an alpha property's flags), so subscribers see them as they see the engine's writers.
@@ -111,4 +115,6 @@ Within 0.x:
   `QueuedReference::RunLoad3D`. A load that returned no 3D fires nothing. Also `SWF_HOOK_DISMEMBER_SHOW_ALL`
   (node calls): every dismember partition under an object shown, stored inline, as a head attach does on its loader thread.
 - `SWF_ABI_MINOR` 14 added `SWF_EVENT_CHILD_DETACHED` (`SWF_ChildEvent`) to the structure family, from the detours it has.
+- `SWF_ABI_MINOR` 15 added `SWF_EVENT_CHILDREN_COMPACTED` to the structure family and `SWF_EVENT_MULTIBOUND_MOVED` to the moves
+  (both `SWF_NodeEvent`), one detour each.
 - A client asks for the minor it was built with, so it connects only to a provider at least that new.

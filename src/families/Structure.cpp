@@ -4,7 +4,7 @@
 // are detoured rather than its vtable, so every class inheriting them is covered, and so are the
 // classes that override them (BSParticleSystemManager moves world-space particle systems,
 // BGSDecalNode detaches and sets, BSFaceGenNiNode attaches). An override that calls NiNode's
-// reports the edit twice. NiSwitchNode's own edits are SWF_EVENT_SWITCH_STRUCTURAL.
+// reports the edit twice. The engine's closing of the gaps in a child list is SWF_EVENT_CHILDREN_COMPACTED. NiSwitchNode's own edits are SWF_EVENT_SWITCH_STRUCTURAL.
 #include "families/DetourFamilies.h"
 
 #include "core/Dispatch.h"
@@ -32,6 +32,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 		constexpr std::size_t kSlots[] = { kAttachChild, kDetachChild1, kDetachChild2, kDetachChildAt1, kDetachChildAt2, kSetAt1, kSetAt2 };
 
 		// NiNode::children (+0x110, an NiTArray: data at +0x08, freeIdx at +0x12).
+		constexpr std::size_t kChildren = 0x110;
 		constexpr std::size_t kChildrenData = 0x118;
 		constexpr std::size_t kChildrenFreeIdx = 0x122;
 
@@ -255,6 +256,33 @@ namespace swf::inline SWF_NAMESPACE::detours
 				removals.pop_front();
 		}
 
+		void NodeEvent(std::uint32_t id, void* node)
+		{
+			if (!*dispatch::Events().CountWord(id))
+				return;
+			SWF_NodeEvent event{};
+			event.header.size = sizeof(event);
+			event.header.id = id;
+			event.node = node;
+			dispatch::Fire(event.header);
+		}
+
+		void (*compact)(void*) = nullptr;
+		void CompactChildren(void* array)
+		{
+			void* const node = static_cast<std::byte*>(array) - kChildren;
+			const auto freeIdx = *reinterpret_cast<const std::uint16_t*>(static_cast<std::byte*>(node) + kChildrenFreeIdx);
+			bool gap = false, moves = false;
+			for (std::uint32_t i = 0; i < freeIdx && !moves; ++i) {
+				const bool held = ChildAt(node, i);
+				moves = gap && held;
+				gap |= !held;
+			}
+			compact(array);
+			if (moves)
+				NodeEvent(SWF_EVENT_CHILDREN_COMPACTED, node);
+		}
+
 		hooking::Detour EditFor(int n, std::size_t slot, std::uintptr_t target)
 		{
 			switch (n) {
@@ -270,16 +298,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 		}
 
 		// NiSwitchNode's own implementations: the structural event after each.
-		void SwitchStructural(void* node)
-		{
-			if (!*dispatch::Events().CountWord(SWF_EVENT_SWITCH_STRUCTURAL))
-				return;
-			SWF_NodeEvent event{};
-			event.header.size = sizeof(event);
-			event.header.id = SWF_EVENT_SWITCH_STRUCTURAL;
-			event.node = node;
-			dispatch::Fire(event.header);
-		}
+		void SwitchStructural(void* node) { NodeEvent(SWF_EVENT_SWITCH_STRUCTURAL, node); }
 
 		struct SwitchEdits
 		{
@@ -328,8 +347,8 @@ namespace swf::inline SWF_NAMESPACE::detours
 			return std::ranges::all_of(vtables, [&](const hooking::Vtable& vtable) { return hooking::VtableMatches(image, vtable); });
 		}
 
-		// The structure family's detours: NiNode's implementations, the overrides' that differ from them and from each other, and the
-		// remove-all. The implementations come from the table, so a slot another plugin swapped first still leads to the engine's
+		// The structure family's detours: NiNode's implementations, the overrides' that differ from them and from each other, the
+		// remove-all and the list's compaction. The implementations come from the table, so a slot another plugin swapped first still leads to the engine's
 		// (a 0 for one that does not match leaves the family out).
 		std::vector<hooking::Detour> StructureDetours(const hooking::Image& image, const HookTargets& targets, std::vector<std::uintptr_t>& hooked)
 		{
@@ -353,6 +372,10 @@ namespace swf::inline SWF_NAMESPACE::detours
 			removeAll = reinterpret_cast<decltype(removeAll)>(all);
 			hooked.push_back(all);
 			detours.push_back({ reinterpret_cast<void**>(&removeAll), reinterpret_cast<void*>(&RemoveAllChildren) });
+			const std::uintptr_t gaps = hooking::At(image, targets.compactChildren);
+			compact = reinterpret_cast<decltype(compact)>(gaps);
+			hooked.push_back(gaps);
+			detours.push_back({ reinterpret_cast<void**>(&compact), reinterpret_cast<void*>(&CompactChildren) });
 			return detours;
 		}
 

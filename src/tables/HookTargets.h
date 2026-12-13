@@ -32,6 +32,7 @@ namespace swf::inline SWF_NAMESPACE
 		hooking::Vtable niNode;
 		std::array<hooking::Vtable, 3> nodeOverrides;  // BSParticleSystemManager, BGSDecalNode, BSFaceGenNiNode
 		std::uint32_t removeAllChildren;
+		std::uint32_t compactChildren;
 		hooking::Vtable niSwitchNode;
 		// The engine functions behind those slots (0x35, 0x37-0x3C), detoured even where another plugin swapped a slot first; 0 where
 		// the table has none (the slot's implementation is detoured).
@@ -44,6 +45,7 @@ namespace swf::inline SWF_NAMESPACE
 		std::uint32_t reference3DPosition;
 		std::uint32_t graphAnimation;
 		std::uint32_t projectileUpdate3D;
+		std::uint32_t multiBoundUpdate;
 		std::array<std::uint32_t, 2> selectiveUpdateCalls;  // `call [rax + 0x168]` in the cells' update passes
 		std::array<std::uint8_t, 6> selectiveUpdateBytes;
 
@@ -100,6 +102,7 @@ namespace swf::inline SWF_NAMESPACE
 		VtableId niNode;
 		std::array<VtableId, 3> nodeOverrides;
 		std::uint64_t removeAllChildren;
+		std::uint64_t compactChildren;
 		VtableId niSwitchNode;
 		std::array<std::uint64_t, 7> niNodeEdits;
 		std::array<std::array<std::uint64_t, 7>, 3> overrideEdits;
@@ -109,6 +112,7 @@ namespace swf::inline SWF_NAMESPACE
 		std::uint64_t reference3DPosition;
 		std::uint64_t graphAnimation;
 		std::uint64_t projectileUpdate3D;
+		std::uint64_t multiBoundUpdate;
 		std::array<SiteId, 2> selectiveUpdateCalls;
 		std::array<std::uint8_t, 6> selectiveUpdateBytes;
 

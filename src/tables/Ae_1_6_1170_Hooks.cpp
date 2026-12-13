@@ -97,6 +97,7 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 				{ 200333, ".?AVBSFaceGenNiNode@@" },
 			} },
 			.removeAllChildren = 70295,  // FUN_140d1d630: every child let go at once, bypassing the slots
+			.compactChildren = 15747,    // FUN_14021a140: a child list's gaps closed (every caller passes NiNode::children)
 			.niSwitchNode = { 237185, ".?AVNiSwitchNode@@" },
 			// The implementations in those slots (0x35, 0x37-0x3C): BSParticleSystemManager overrides all seven, BGSDecalNode the
 			// attach, BSFaceGenNiNode none.
@@ -111,6 +112,7 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 			.reference3DPosition = 19517,  // TESObjectREFR::Update3DPosition
 			.graphAnimation = 20120,       // FUN_1402f75a0
 			.projectileUpdate3D = 44126,   // Projectile::Update3D (slot 0xAD; ArrowProjectile's tail-jumps into it)
+			.multiBoundUpdate = 76692,     // BSMultiBoundNode::UpdateWorldBound (slot 0x2F)
 			.selectiveUpdateCalls = { { { 18894, 0x11a }, { 18889, 0xf5 } } },  // FUN_1402b41a0 (animated reference), FUN_1402b3ae0 (dynamic node)
 			.selectiveUpdateBytes = { 0xFF, 0x90, 0x68, 0x01, 0x00, 0x00 },
 			.functions = Functions(),
