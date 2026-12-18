@@ -2,7 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
-First release. Supports SE 1.5.97, AE 1.6.1170 and AE 1.7.104.
+First release. Supports SE 1.5.97, AE 1.6.1170, AE 1.7.104 and AE 1.6.1179 (GOG).
 
 ### Licensing and headers
 

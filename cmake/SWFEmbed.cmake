@@ -45,6 +45,7 @@ set(SWF_CORE_SOURCES
 	"${SWF_ROOT}/src/tables/Ae_1_6_1170_Hooks.cpp"
 	"${SWF_ROOT}/src/tables/Ae_1_7_104.cpp"
 	"${SWF_ROOT}/src/tables/Ae_1_7_104_Hooks.cpp"
+	"${SWF_ROOT}/src/tables/Gog_1_6_1179.cpp"
 	"${SWF_ROOT}/src/tables/AddressLibrary.cpp"
 	"${SWF_ROOT}/src/tables/Se_1_5_97.cpp"
 	"${SWF_ROOT}/src/tables/Se_1_5_97_Hooks.cpp"

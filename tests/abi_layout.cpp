@@ -117,6 +117,7 @@ static_assert(SWF_CAP_EFFECT_CALLS == (1ull << 16) && SWF_CAP_CELL_PLACEMENT_CAL
 static_assert(SWF_RUNTIME_AE_1_6_1170 == 1);
 static_assert(SWF_RUNTIME_SE_1_5_97 == 2);
 static_assert(SWF_RUNTIME_AE_1_7_104 == 4);
+static_assert(SWF_RUNTIME_AE_1_6_1179_GOG == 8);
 static_assert(SWF_MAKE_VERSION(1, 2, 3, 4) == 0x0001000200030004ull);
 
 int main()

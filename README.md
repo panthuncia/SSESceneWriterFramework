@@ -29,12 +29,13 @@ using SWF this way does not make the plugin a work based on SWF.
 
 ## Game versions
 
-SWF has tables for SE 1.5.97, AE 1.6.1170 and AE 1.7.104, and needs [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
+SWF has tables for SE 1.5.97, AE 1.6.1170, AE 1.7.104 and the GOG build AE 1.6.1179, and needs [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
 (SWF reads its `Data/SKSE/Plugins/version*-<version>.bin` itself, formats 1, 2 and 5, with no CommonLib). The detour families'
 functions and vtables are Address Library ids, one set for SE and one for every AE version; only the call sites inside a function
 are positioned per version. Without the database no detour family installs. The store families are per-version offsets from a
 program-wide scan of that version's executable, since a store's table must list every store and a scan is the only way to know that
-it does.
+it does. The GOG build is 1.6.1170's code at other addresses: it uses AE's ids and call sites, and its store tables are
+1.6.1170's moved site by site and checked against a scan of the GOG executable (`src/tables/Gog_1_6_1179.cpp`).
 
 ## Hook families
 

@@ -53,6 +53,7 @@ typedef int32_t SWF_Result;
 #define SWF_RUNTIME_AE_1_6_1170 (1ull << 0)
 #define SWF_RUNTIME_SE_1_5_97 (1ull << 1)
 #define SWF_RUNTIME_AE_1_7_104 (1ull << 2)
+#define SWF_RUNTIME_AE_1_6_1179_GOG (1ull << 3)
 
 /* Candidate states reported by SWF_CandidateInfo::GetState. */
 #define SWF_STATE_IDLE 0

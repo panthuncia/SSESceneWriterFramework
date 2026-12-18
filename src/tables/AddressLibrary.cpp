@@ -125,6 +125,7 @@ namespace swf::inline SWF_NAMESPACE::tables
 		const wchar_t* file = runtime == SWF_RUNTIME_SE_1_5_97     ? L"version-1-5-97-0.bin" :
 		                      runtime == SWF_RUNTIME_AE_1_6_1170   ? L"versionlib-1-6-1170-0.bin" :
 		                      runtime == SWF_RUNTIME_AE_1_7_104    ? L"versionlib-1-7-104-0.bin" :
+		                      runtime == SWF_RUNTIME_AE_1_6_1179_GOG ? L"versionlib-1-6-1179-0.bin" :
 		                                                             nullptr;
 		return file ? election::detail::ExeDirectory() + L"Data\\SKSE\\Plugins\\" + file : std::wstring();
 	}
