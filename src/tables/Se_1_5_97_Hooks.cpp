@@ -122,6 +122,8 @@ namespace swf::inline SWF_NAMESPACE::tables::se_1_5_97
 			.functions = Functions(),
 			.fadeNode = { 302849, ".?AVBSFadeNode@@" },
 			.fadeOnVisible = 98848,  // BSFadeNode::OnVisible (slot 0x34)
+			.switchOnVisible = 69227,    // NiSwitchNode::OnVisible (slot 0x34), FUN_140c63ae0
+			.switchSetRevision = 69234,  // NiTPrimitiveArray<uint32>::SetAt, FUN_140c63cf0: OnVisible's store of the child's revision
 			.lightingProperty = { 304424, ".?AVBSLightingShaderProperty@@" },
 			.floatController = { 305820, ".?AVBSLightingShaderPropertyFloatController@@" },
 			.colorController = { 305839, ".?AVBSLightingShaderPropertyColorController@@" },

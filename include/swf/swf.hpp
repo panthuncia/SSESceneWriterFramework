@@ -285,6 +285,13 @@ namespace swf
 		SWF_Result SetAlphaProperty(void* geometry, void* property) const { return Write(SWF_WRITE_ALPHA_PROPERTY, geometry, reinterpret_cast<uintptr_t>(property)); }
 		/// An NiAlphaProperty's flags.
 		SWF_Result SetAlphaFlags(void* property, uint16_t flags) const { return Write(SWF_WRITE_ALPHA_FLAGS, property, flags); }
+		/// An NiSwitchNode's selected child brought up to date, as NiSwitchNode::OnVisible does. abiMinor >= 16.
+		SWF_Result UpdateSwitchChild(void* switchNode) const
+		{
+			if (api && api->abiMinor < 16)
+				return SWF_E_UNSUPPORTED;
+			return Write(SWF_WRITE_SWITCH_CHILD_CURRENT, switchNode, 0);
+		}
 
 		uint32_t SiteCount(uint32_t eventId) const { return api ? api->SiteCount(eventId) : 0; }
 

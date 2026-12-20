@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 15 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES; 10: SWF_HOOK_CELL_PLACE_3D, SWF_CAP_CELL_PLACEMENT_CALLS; 11: SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_*, SWF_CAP_ALWAYS_RENDER; 12: SWF_HOOK_WATER_ADD, SWF_HOOK_WATER_FLOWMAP; 13: SWF_EVENT_3D_LOADED, SWF_CAP_LOADED_3D, SWF_HOOK_DISMEMBER_SHOW_ALL; 14: SWF_EVENT_CHILD_DETACHED; 15: SWF_EVENT_CHILDREN_COMPACTED, SWF_EVENT_MULTIBOUND_MOVED */
+#define SWF_ABI_MINOR 16 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES; 10: SWF_HOOK_CELL_PLACE_3D, SWF_CAP_CELL_PLACEMENT_CALLS; 11: SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_*, SWF_CAP_ALWAYS_RENDER; 12: SWF_HOOK_WATER_ADD, SWF_HOOK_WATER_FLOWMAP; 13: SWF_EVENT_3D_LOADED, SWF_CAP_LOADED_3D, SWF_HOOK_DISMEMBER_SHOW_ALL; 14: SWF_EVENT_CHILD_DETACHED; 15: SWF_EVENT_CHILDREN_COMPACTED, SWF_EVENT_MULTIBOUND_MOVED; 16: SWF_HOOK_SWITCH_CHILD_UPDATE, SWF_CAP_SWITCH_CHILD_CALLS, SWF_WRITE_SWITCH_CHILD_CURRENT */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -83,6 +83,7 @@ typedef uint64_t SWF_Caps;
                                                    * of the room placement fails only this bit, not the node calls */
 #define SWF_CAP_ALWAYS_RENDER (1ull << 18)          /* SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_* */
 #define SWF_CAP_LOADED_3D (1ull << 19)              /* SWF_EVENT_3D_LOADED */
+#define SWF_CAP_SWITCH_CHILD_CALLS (1ull << 20)     /* SWF_HOOK_SWITCH_CHILD_UPDATE, SWF_WRITE_SWITCH_CHILD_CURRENT (abiMinor >= 16) */
 
 /* Subscription phases. Function-hook events fire PRE and POST around the engine call;
  * store events fire POST only. A subscription may ask for both. */
@@ -160,6 +161,13 @@ typedef struct SWF_WrittenEvent
 #define SWF_WRITE_SHADER_PROPERTY 2 /* BSGeometry*: its shader property; value a BSShaderProperty* (0 clears) */
 #define SWF_WRITE_ALPHA_PROPERTY 3  /* BSGeometry*: its alpha property; value an NiAlphaProperty* (0 clears) */
 #define SWF_WRITE_ALPHA_FLAGS 4     /* NiAlphaProperty*: its flags (blend, test and their modes); value the 16 bits */
+#define SWF_WRITE_SWITCH_CHILD_CURRENT 5 /* NiSwitchNode*: its selected child brought up to date, as NiSwitchNode::OnVisible
+                                          * does before it culls the child (SWF_HOOK_SWITCH_CHILD_UPDATE); value 0. For a
+                                          * plugin that culls without the engine's cull. `before` is the child's revision,
+                                          * `after` the switch's. Between SWF_EVENT_SCENE_WRITE's PRE and POST it fires
+                                          * SWF_HOOK_SWITCH_CHILD_UPDATE's PRE and POST as the engine's call does, so a
+                                          * subscriber to that hook sees both writers alike. SWF_E_UNSUPPORTED without
+                                          * SWF_CAP_SWITCH_CHILD_CALLS (abiMinor >= 16) */
 
 typedef struct SWF_SceneWriteEvent
 {
@@ -481,7 +489,14 @@ typedef struct SWF_CallEvent
                                         * BSDismemberSkinInstance under the object shown, inline, skipping objects named
                                         * except. A head attach does it on its loader thread, after the actor's 3D was loaded.
                                         * Recursive: one call per object, a geometry's own with the writes */
-#define SWF_HOOK_COUNT 82
+/* SWF_CAP_SWITCH_CHILD_CALLS */
+#define SWF_HOOK_SWITCH_CHILD_UPDATE 82 /* NiSwitchNode::OnVisible's write (slot 0x34, 0xd29700) (NiSwitchNode*, NiAVObject*
+                                         * child, uint32 index): the selected child's revision marked current
+                                         * (childRevID[index] = revID, 0xd29990) and the child's UpdateDownwardPass (slot
+                                         * 0x2C) with the switch's update time. Only when the child is not current: a
+                                         * selection made since its last update. On the thread culling the switch, before its
+                                         * cull of the child. Also fired by SWF_WRITE_SWITCH_CHILD_CURRENT (abiMinor >= 16) */
+#define SWF_HOOK_COUNT 83
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they

@@ -1,4 +1,4 @@
-// swf_table_check <SkyrimSE.exe> <se|ae|ae17> <Address Library .bin>: every family's verify pass, run against a clean copy of a
+// swf_table_check <SkyrimSE.exe> <se|ae|ae17|gog> <Address Library .bin>: every family's verify pass, run against a clean copy of a
 // game executable (an unpacked one: Steam's DRM stub hides the code), its hook targets resolved through that version's
 // database. The image is mapped at its preferred base, as the game runs it,
 // so vtable slots and call targets hold the addresses the provider would see. Not a ctest: it needs the game's exe.
@@ -53,12 +53,14 @@ namespace
 int main(int argc, char** argv)
 {
 	if (argc != 4) {
-		std::printf("usage: swf_table_check <SkyrimSE.exe.unpacked.exe> <se|ae|ae17> <version(lib)-*.bin>\n");
+		std::printf("usage: swf_table_check <SkyrimSE.exe.unpacked.exe> <se|ae|ae17|gog> <version(lib)-*.bin>\n");
 		return 2;
 	}
 	log::SetSink(&Print);
 	const std::string runtime = argv[2];
-	const std::uint64_t bit = runtime == "se" ? SWF_RUNTIME_SE_1_5_97 : runtime == "ae" ? SWF_RUNTIME_AE_1_6_1170 : runtime == "ae17" ? SWF_RUNTIME_AE_1_7_104 : 0;
+	const std::uint64_t bit = runtime == "se" ? SWF_RUNTIME_SE_1_5_97 : runtime == "ae" ? SWF_RUNTIME_AE_1_6_1170 : runtime == "ae17" ? SWF_RUNTIME_AE_1_7_104 :
+	                          runtime == "gog"  ? SWF_RUNTIME_AE_1_6_1179_GOG :
+	                                              0;
 	if (!tables::Select(bit, std::wstring(argv[3], argv[3] + std::strlen(argv[3])))) {
 		std::printf("unknown runtime '%s'\n", argv[2]);
 		return 2;
@@ -89,7 +91,7 @@ int main(int argc, char** argv)
 		{ SWF_CAP_ACTOR_CALLS, "actor-calls" }, { SWF_CAP_DECAL_CALLS, "decal-calls" }, { SWF_CAP_LOD_SEGMENT_CALLS, "lod-segment-calls" },
 		{ SWF_CAP_TREE_LOD_CALLS, "tree-lod-calls" }, { SWF_CAP_TREE_ANIM_CALLS, "tree-anim-calls" }, { SWF_CAP_EFFECT_CALLS, "effect-calls" },
 		{ SWF_CAP_CELL_PLACEMENT_CALLS, "cell-placement-calls" }, { SWF_CAP_ALWAYS_RENDER, "always-render" },
-		{ SWF_CAP_LOADED_3D, "loaded-3d" } };
+		{ SWF_CAP_LOADED_3D, "loaded-3d" }, { SWF_CAP_SWITCH_CHILD_CALLS, "switch-child-calls" } };
 
 	const std::wstring widePath(argv[1], argv[1] + std::strlen(argv[1]));
 	std::printf("%s tables against %s (its version reads as runtime %#llx)\n", table.name, argv[1],

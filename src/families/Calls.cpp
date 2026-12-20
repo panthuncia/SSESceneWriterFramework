@@ -3,6 +3,7 @@
 #include "families/AlwaysRender.h"
 #include "families/CallHook.h"
 #include "families/DetourFamilies.h"
+#include "families/SwitchChild.h"
 
 #include "core/Log.h"
 #include "hooking/Hooks.h"
@@ -141,6 +142,24 @@ namespace swf::inline SWF_NAMESPACE::detours
 				return original(slot, object);
 			}
 
+			static void* ThunkAddress() { return reinterpret_cast<void*>(&Thunk); }
+		};
+
+		/// NiSwitchNode::OnVisible: a stale selected child's write made by SWF, between its events, before the engine's cull of the
+		/// child, which then finds the child current. Without a subscriber the engine makes the write itself.
+		struct SwitchOnVisible
+		{
+			static inline void (*original)(void*, void*, std::int32_t) = nullptr;
+
+			static void Thunk(void* node, void* culler, std::int32_t group)
+			{
+				switches::StaleChild stale;
+				if (switches::Stale(node, stale) && switches::Followed())
+					switches::Update(node, stale);
+				original(node, culler, group);
+			}
+
+			static void** OriginalSlot() { return reinterpret_cast<void**>(&original); }
 			static void* ThunkAddress() { return reinterpret_cast<void*>(&Thunk); }
 		};
 
@@ -338,6 +357,13 @@ namespace swf::inline SWF_NAMESPACE::detours
 				DetourAt<PortalGraphRemove>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_REMOVE]));
 				DetourAt<PortalGraphDestroy>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_DESTROY]));
 				return true;
+			case SWF_CAP_SWITCH_CHILD_CALLS:
+				plan.vtables.push_back(targets.niSwitchNode);
+				if (readSlots)
+					DetourAt<SwitchOnVisible>(plan, hooking::SlotImplementation(image, targets.niSwitchNode, 0x34, targets.switchOnVisible, "switch child calls"));
+				// Not hooked: the store the write calls, which must be in the image.
+				plan.targets.push_back(hooking::At(image, targets.switchSetRevision));
+				return true;
 			case SWF_CAP_LOADED_3D:
 				if (readSlots) {
 					const std::uintptr_t assign = hooking::At(image, targets.loaded3DAssign);
@@ -381,6 +407,8 @@ namespace swf::inline SWF_NAMESPACE::detours
 				return "always-render";
 			case SWF_CAP_LOADED_3D:
 				return "loaded 3D";
+			case SWF_CAP_SWITCH_CHILD_CALLS:
+				return "switch child calls";
 			default:
 				return "calls";
 			}
@@ -433,6 +461,8 @@ namespace swf::inline SWF_NAMESPACE::detours
 		if (sites)
 			sites->Commit();
 		hooking::SwapAll(plan.swaps);
+		if (family == SWF_CAP_SWITCH_CHILD_CALLS)
+			switches::Bind(hooking::At(image, targets.switchSetRevision));
 		log::Info("{}: {} detours, {} vtable slots, {} call sites", NameOf(family), plan.detours.size(), plan.swaps.size(), plan.sites.size());
 		return true;
 	}
@@ -472,6 +502,8 @@ namespace swf::inline SWF_NAMESPACE::detours
 			return SWF_CAP_CELL_PLACEMENT_CALLS;
 		if (hook >= SWF_HOOK_PORTAL_GRAPH_COMMIT && hook <= SWF_HOOK_PORTAL_GRAPH_DESTROY)
 			return SWF_CAP_ALWAYS_RENDER;
+		if (hook == SWF_HOOK_SWITCH_CHILD_UPDATE)
+			return SWF_CAP_SWITCH_CHILD_CALLS;
 		return 0;
 	}
 }
