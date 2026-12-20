@@ -2,6 +2,7 @@
 #include "core/Writes.h"
 
 #include "core/Dispatch.h"
+#include "families/SwitchChild.h"
 #include "tables/Tables.h"
 
 #include <Windows.h>
@@ -41,19 +42,46 @@ namespace swf::inline SWF_NAMESPACE::writes
 				vtable[Layout().deleteThisSlot](object);
 			}
 		}
+
+		SWF_SceneWriteEvent EventFor(uint32_t kind, void* object, uint64_t value)
+		{
+			SWF_SceneWriteEvent event{};
+			event.header.size = sizeof(event);
+			event.header.id = SWF_EVENT_SCENE_WRITE;
+			event.kind = kind;
+			event.object = object;
+			event.after = value;
+			return event;
+		}
+
+		// NiSwitchNode::OnVisible's write, made only through the engine functions the switch child family found and verified.
+		SWF_Result WriteSwitchChild(void* object, uint64_t value)
+		{
+			if (value != 0)
+				return SWF_E_INVALID;
+			if (!switches::Bound())
+				return SWF_E_UNSUPPORTED;
+			switches::StaleChild stale;
+			if (!switches::Stale(object, stale))
+				return SWF_OK;
+			SWF_SceneWriteEvent event = EventFor(SWF_WRITE_SWITCH_CHILD_CURRENT, object, stale.revision);
+			event.before = stale.childRevision;
+			dispatch::Call call(SWF_EVENT_SCENE_WRITE);
+			call.Pre(event.header);
+			switches::Update(object, stale);
+			call.Post(event.header);
+			return SWF_OK;
+		}
 	}
 
 	SWF_Result Write(uint32_t kind, void* object, uint64_t value)
 	{
 		if (!object)
 			return SWF_E_INVALID;
+		if (kind == SWF_WRITE_SWITCH_CHILD_CURRENT)
+			return WriteSwitchChild(object, value);
 		const SceneLayout& layout = Layout();
-		SWF_SceneWriteEvent event{};
-		event.header.size = sizeof(event);
-		event.header.id = SWF_EVENT_SCENE_WRITE;
-		event.kind = kind;
-		event.object = object;
-		event.after = value;
+		SWF_SceneWriteEvent event = EventFor(kind, object, value);
 		switch (kind) {
 		case SWF_WRITE_HIDDEN: {
 			if (value > 1)

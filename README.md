@@ -57,6 +57,7 @@ it does. The GOG build is 1.6.1170's code at other addresses: it uses AE's ids a
 | cell placement calls | the placement of a reference's 3D under one of its interior cell's rooms (`AttachRef3DToMultiBoundOrPortalGraph`) | `SWF_EVENT_CALL(SWF_HOOK_CELL_PLACE_3D)` |
 | always-render | the 4 writers of a portal graph's always-render list: the commit of its queues, the add, the remove, the destructor | `SWF_EVENT_ALWAYS_RENDER` per object that entered or left; `SWF_EVENT_CALL(hook)` |
 | loaded 3D | the load task's store of `TESObjectREFR::Load3D`'s result, on the loader thread | `SWF_EVENT_3D_LOADED` |
+| switch child calls | `NiSwitchNode::OnVisible`'s update of a selected child that is not current, before its cull | `SWF_EVENT_CALL(SWF_HOOK_SWITCH_CHILD_UPDATE)`, only when the child is updated |
 
 The provider checks every site before it writes any of them: store and call-site bytes, and each vtable's RTTI name. A family whose sites another plugin has already changed is left out, and its `SWF_CAP_*` bit stays clear. Each client decides from `GetCaps()` whether it can run.
 
@@ -150,7 +151,9 @@ caller.
 **Your own writes.** SWF sees only the engine's writers. For the fields it can store (the hidden bit, a geometry's shader and
 alpha properties, an alpha property's flags: `SWF_WRITE_*`), write through `Write(kind, object, value)` instead of storing them
 yourself: SWF makes the store between `SWF_EVENT_SCENE_WRITE`'s PRE and POST and counts the properties' references as the engine
-does, so subscribers see your write as they see the engine's. For any other direct write, by storing to the object or through
+does, so subscribers see your write as they see the engine's. A plugin that culls without the engine's cull, and so without
+`NiSwitchNode::OnVisible`, brings a switch's selected child up to date with `Write(SWF_WRITE_SWITCH_CHILD_CURRENT, switch, 0)`:
+SWF makes OnVisible's write and fires `SWF_HOOK_SWITCH_CHILD_UPDATE` around it as for the engine's. For any other direct write, by storing to the object or through
 CommonLib's inline setters, call `NotifyWritten(object, SWF_FIELD_*)`. Every subscriber to `SWF_EVENT_WRITTEN` then hears of it.
 
 **Hides within a frame.** Some engine code hides a node and shows it again within one frame, around the views it should not
@@ -173,7 +176,7 @@ like a CommonLib trampoline. On a target another plugin also hooks:
 - **Detours and other prologue hooks** (Detours, MinHook, CommonLib's `detour_thunk`, hand-rolled ones that copy whole
   instructions) chain in either order. The later hook is the outer one.
 - **Vtable swaps** that keep the previous implementation (CommonLib's `write_vfunc`) chain in either order.
-- **Vtable swaps made before SWF** chain too: the families that detour a slot's implementation (structure, `FadeOnVisible`) take
+- **Vtable swaps made before SWF** chain too: the families that detour a slot's implementation (structure, `FadeOnVisible`, switch child) take
   the engine's function from their tables, not from the slot, so another plugin's swapped-in thunk still calls into SWF's detour.
 - **Call sites** chain in either order. A site another plugin rewrote first (`write_call<5>`, or `write_call<6>` at the cells'
   update passes, to code outside the game) becomes SWF's call, and SWF's hook calls on to the plugin's. SWF writes the update

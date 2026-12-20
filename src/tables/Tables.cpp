@@ -52,6 +52,8 @@ namespace swf::inline SWF_NAMESPACE::tables
 				.functions = At(library, ids.functions),
 				.fadeNode = At(library, ids.fadeNode),
 				.fadeOnVisible = At(library, ids.fadeOnVisible),
+				.switchOnVisible = At(library, ids.switchOnVisible),
+				.switchSetRevision = At(library, ids.switchSetRevision),
 				.lightingProperty = At(library, ids.lightingProperty),
 				.floatController = At(library, ids.floatController),
 				.colorController = At(library, ids.colorController),
@@ -85,6 +87,8 @@ namespace swf::inline SWF_NAMESPACE::tables
 					missing(ids.callSites[hook].sites[i].id, "a call site's function");
 			}
 			missing(ids.loaded3DAssign, "a hooked function");
+			missing(ids.switchOnVisible, "a hooked function");
+			missing(ids.switchSetRevision, "the switch child revision store");
 			missing(ids.loaded3DStore.id, "a call site's function");
 			return t;
 		}

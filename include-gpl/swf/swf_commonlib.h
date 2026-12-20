@@ -154,10 +154,12 @@ namespace swf::clib
 	public:
 		using EventView::EventView;
 		uint32_t Kind() const { return raw.kind; }
-		/// RE::NiAVObject for SWF_WRITE_HIDDEN, RE::BSGeometry for the properties, RE::NiAlphaProperty for its flags.
+		/// RE::NiAVObject for SWF_WRITE_HIDDEN, RE::BSGeometry for the properties, RE::NiAlphaProperty for its flags, RE::NiSwitchNode
+		/// for SWF_WRITE_SWITCH_CHILD_CURRENT.
 		template <class T>
 		T* Object() const { return static_cast<T*>(raw.object); }
-		/// The field's value before and after: a pointer (RE::BSShaderProperty*, RE::NiAlphaProperty*), the bit, or the flags.
+		/// The field's value before and after: a pointer (RE::BSShaderProperty*, RE::NiAlphaProperty*), the bit, the flags, or the
+		/// child's revision and the switch's.
 		template <class T>
 		T Before() const { return As<T>(raw.before); }
 		template <class T>
@@ -255,5 +257,6 @@ namespace swf::clib
 			return swf::Api::SetAlphaProperty(geometry, property);
 		}
 		SWF_Result SetAlphaFlags(RE::NiAlphaProperty* property, uint16_t flags) const { return swf::Api::SetAlphaFlags(property, flags); }
+		SWF_Result UpdateSwitchChild(RE::NiSwitchNode* switchNode) const { return swf::Api::UpdateSwitchChild(switchNode); }
 	};
 }

@@ -4,6 +4,7 @@
 // synthetic code region for the moves' call sites.
 #include "../common/FakeRtti.h"
 #include "core/Dispatch.h"
+#include "core/Writes.h"
 #include "families/CallHook.h"
 #include "families/DetourFamilies.h"
 #include "hooking/Hooks.h"
@@ -185,6 +186,50 @@ namespace
 	{
 		trace.push_back("anim clear");
 		return 9;
+	}
+
+	// ---- A switch node: its selected child's revision at +0x138 (data at +0x140), the switch's at +0x134, the update time at +0x130.
+	struct FakeSwitch : FakeNode
+	{
+		std::uint32_t revisions[8]{};
+
+		explicit FakeSwitch(FakeVtable* vtable) : FakeNode(vtable)
+		{
+			*reinterpret_cast<std::uint16_t*>(bytes + 0x120) = 8;
+			*reinterpret_cast<std::uint32_t**>(bytes + 0x140) = revisions;
+			*reinterpret_cast<std::uint16_t*>(bytes + 0x148) = 8;
+		}
+		std::int32_t& Index() { return *reinterpret_cast<std::int32_t*>(bytes + 0x12C); }
+		std::uint32_t& Revision() { return *reinterpret_cast<std::uint32_t*>(bytes + 0x134); }
+		float& Time() { return *reinterpret_cast<float*>(bytes + 0x130); }
+		std::uint16_t& Flags() { return *reinterpret_cast<std::uint16_t*>(bytes + 0x128); }
+	};
+
+	struct SwitchUpdateData
+	{
+		float time;
+		std::uint32_t flags;
+	};
+	__declspec(noinline) void ChildUpdateDownward(void*, SwitchUpdateData* data, std::uint32_t)
+	{
+		trace.push_back("child update " + std::to_string(static_cast<int>(data->time)) + " " + std::to_string(data->flags));
+	}
+	__declspec(noinline) void SetRevisionImpl(void* revisions, std::uint32_t index, const std::uint32_t* revision)
+	{
+		trace.push_back("set revision");
+		(*reinterpret_cast<std::uint32_t**>(static_cast<std::byte*>(revisions) + 0x8))[index] = *revision;
+	}
+	// NiSwitchNode::OnVisible: the write when the child is stale, then the child's cull.
+	__declspec(noinline) void SwitchOnVisibleImpl(void* node, void*, std::int32_t)
+	{
+		auto* bytes = static_cast<std::byte*>(node);
+		const auto index = *reinterpret_cast<std::int32_t*>(bytes + 0x12C);
+		auto* revisions = *reinterpret_cast<std::uint32_t**>(bytes + 0x140);
+		if (revisions[index] != *reinterpret_cast<std::uint32_t*>(bytes + 0x134)) {
+			trace.push_back("engine write");
+			revisions[index] = *reinterpret_cast<std::uint32_t*>(bytes + 0x134);
+		}
+		trace.push_back("cull");
 	}
 
 	// ---- A standalone CallHook on a function with every argument kind.
@@ -657,6 +702,80 @@ int main()
 		CHECK(seen.size() == 1 && seen[0].first == &object && seen[0].second == nullptr);
 		CHECK(store(&slot, nullptr) == &slot && slot == nullptr);
 		CHECK(seen.size() == 1);
+	}
+
+	// ---- Switch child calls: OnVisible's write, made by SWF between the events when something follows it; the same write from
+	// SWF_Api::Write.
+	{
+		FakeVtable& switchVtable = NewVtable(".?AVNiSwitchNode@@");
+		switchVtable.slots[0x34] = reinterpret_cast<void*>(&SwitchOnVisibleImpl);
+		FakeVtable& childVtable = NewVtable(".?AVSwitchChild@@");
+		childVtable.slots[0x2C] = reinterpret_cast<void*>(&ChildUpdateDownward);
+		HookTargets switches{};
+		switches.niSwitchNode = Ref(switchVtable);
+		CHECK(!detours::VerifyCalls(SWF_CAP_SWITCH_CHILD_CALLS, image, switches));  // no revision store
+		int unbound = 0;
+		CHECK(writes::Write(SWF_WRITE_SWITCH_CHILD_CURRENT, &unbound, 0) == SWF_E_UNSUPPORTED);  // the family is not installed
+		switches.switchSetRevision = Rva(reinterpret_cast<const void*>(&SetRevisionImpl));
+		CHECK(detours::VerifyCalls(SWF_CAP_SWITCH_CHILD_CALLS, image, switches));
+		CHECK(detours::InstallCalls(SWF_CAP_SWITCH_CHILD_CALLS, image, switches));
+		CHECK(detours::CallFamilyOf(SWF_HOOK_SWITCH_CHILD_UPDATE) == SWF_CAP_SWITCH_CHILD_CALLS);
+
+		FakeSwitch lodSwitch(&switchVtable);
+		std::uintptr_t child[1] = { reinterpret_cast<std::uintptr_t>(childVtable.slots) };
+		lodSwitch.children[2] = child;
+		lodSwitch.Index() = 2;
+		lodSwitch.Revision() = 5;
+		lodSwitch.Time() = 3.0f;
+		lodSwitch.Flags() = 0x2;
+		const auto onVisible = [&] { Call(switchVtable, 0x34, lodSwitch.Self(), static_cast<void*>(nullptr), std::int32_t(0)); };
+
+		// Nothing follows the hook: the engine makes its own write.
+		trace.clear();
+		onVisible();
+		CHECK((trace == std::vector<std::string>{ "engine write", "cull" }) && lodSwitch.revisions[2] == 5);
+
+		static std::vector<SWF_CallEvent> seen;
+		static std::vector<std::uint32_t> revisionAt;  // the child's revision as each phase saw it
+		static FakeSwitch* watched = nullptr;
+		watched = &lodSwitch;
+		Subscribe(SWF_EVENT_CALL(SWF_HOOK_SWITCH_CHILD_UPDATE), SWF_PHASE_PRE | SWF_PHASE_POST, +[](const SWF_EventHeader* event, std::uintptr_t*, void*) {
+			seen.push_back(*reinterpret_cast<const SWF_CallEvent*>(event));
+			revisionAt.push_back(watched->revisions[2]);
+		});
+		// A current child: no write, no event.
+		trace.clear();
+		onVisible();
+		CHECK((trace == std::vector<std::string>{ "cull" }) && seen.empty());
+		// A new selection: SWF's write, between the events, and the engine finds the child current.
+		lodSwitch.Revision() = 6;
+		trace.clear();
+		onVisible();
+		CHECK((trace == std::vector<std::string>{ "set revision", "child update 3 1", "cull" }) && lodSwitch.revisions[2] == 6);
+		CHECK(seen.size() == 2 && seen[0].header.phase == SWF_PHASE_PRE && seen[1].header.phase == SWF_PHASE_POST);
+		CHECK(seen[0].hook == SWF_HOOK_SWITCH_CHILD_UPDATE && seen[0].argCount == 3 && seen[0].args[0] == reinterpret_cast<std::uintptr_t>(lodSwitch.Self()) &&
+			  seen[0].args[1] == reinterpret_cast<std::uintptr_t>(child) && seen[0].args[2] == 2);
+		CHECK((revisionAt == std::vector<std::uint32_t>{ 5, 6 }));
+
+		// A plugin's write: SWF_EVENT_SCENE_WRITE around the same events.
+		static std::vector<SWF_SceneWriteEvent> writes;
+		Subscribe(SWF_EVENT_SCENE_WRITE, SWF_PHASE_PRE | SWF_PHASE_POST,
+			+[](const SWF_EventHeader* event, std::uintptr_t*, void*) { writes.push_back(*reinterpret_cast<const SWF_SceneWriteEvent*>(event)); });
+		seen.clear();
+		revisionAt.clear();
+		lodSwitch.Revision() = 7;
+		trace.clear();
+		CHECK(writes::Write(SWF_WRITE_SWITCH_CHILD_CURRENT, lodSwitch.Self(), 1) == SWF_E_INVALID);
+		CHECK(writes::Write(SWF_WRITE_SWITCH_CHILD_CURRENT, lodSwitch.Self(), 0) == SWF_OK);
+		CHECK((trace == std::vector<std::string>{ "set revision", "child update 3 1" }) && lodSwitch.revisions[2] == 7);
+		CHECK(seen.size() == 2 && (revisionAt == std::vector<std::uint32_t>{ 6, 7 }));
+		CHECK(writes.size() == 2 && writes[0].header.phase == SWF_PHASE_PRE && writes[0].kind == SWF_WRITE_SWITCH_CHILD_CURRENT &&
+			  writes[0].object == lodSwitch.Self() && writes[0].before == 6 && writes[0].after == 7 && writes[1].header.phase == SWF_PHASE_POST);
+		CHECK(writes::Write(SWF_WRITE_SWITCH_CHILD_CURRENT, lodSwitch.Self(), 0) == SWF_OK);  // current: nothing fired
+		CHECK(writes.size() == 2 && seen.size() == 2);
+		// No selection: nothing to bring up to date.
+		lodSwitch.Index() = -1;
+		CHECK(writes::Write(SWF_WRITE_SWITCH_CHILD_CURRENT, lodSwitch.Self(), 0) == SWF_OK && writes.size() == 2);
 	}
 
 	std::puts("detour families: all checks passed");

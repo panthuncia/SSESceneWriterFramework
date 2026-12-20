@@ -54,6 +54,8 @@ namespace swf::inline SWF_NAMESPACE
 				&InstallCalls<SWF_CAP_CELL_PLACEMENT_CALLS> },
 			{ "always-render", SWF_CAP_ALWAYS_RENDER, false, &VerifyCalls<SWF_CAP_ALWAYS_RENDER>, &InstallCalls<SWF_CAP_ALWAYS_RENDER> },
 			{ "loaded-3d", SWF_CAP_LOADED_3D, false, &VerifyCalls<SWF_CAP_LOADED_3D>, &InstallCalls<SWF_CAP_LOADED_3D> },
+			{ "switch-child-calls", SWF_CAP_SWITCH_CHILD_CALLS, false, &VerifyCalls<SWF_CAP_SWITCH_CHILD_CALLS>,
+				&InstallCalls<SWF_CAP_SWITCH_CHILD_CALLS> },
 		};
 	}
 

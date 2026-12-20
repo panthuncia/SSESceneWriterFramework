@@ -27,12 +27,12 @@ First release. Supports SE 1.5.97, AE 1.6.1170, AE 1.7.104 and AE 1.6.1179 (GOG)
 |---|---|
 | Stores | hidden, switch-index, fade-reset |
 | Detours | structure, switch-structural, moves |
-| Call families | fade, node, property, geometry, material, actor, decal, LOD segment, tree LOD, tree animation, effect, cell placement, always-render, loaded 3D |
+| Call families | fade, node, property, geometry, material, actor, decal, LOD segment, tree LOD, tree animation, effect, cell placement, always-render, loaded 3D, switch child |
 
 - The detour families' targets are Address Library ids, read from the game's own database (formats 1, 2 and 5): one set for SE, one for AE, with per-version positions for the call sites inside a function. The store tables are per-version scans.
 - Every site is verified before anything is written. A family installs whole or not at all: its call sites' stubs are placed before its detours attach and written after.
 - Hooks other plugins installed first are chained, not refused:
-  - a vtable slot another plugin swapped: the structure family and `SWF_HOOK_FADE_ON_VISIBLE` detour the engine's implementation, named in the tables, rather than whatever the slot holds;
+  - a vtable slot another plugin swapped: the structure family, `SWF_HOOK_FADE_ON_VISIBLE` and `SWF_HOOK_SWITCH_CHILD_UPDATE` detour the engine's implementation, named in the tables, rather than whatever the slot holds;
   - a call site another plugin rewrote (LOD segments, tree LOD refill, the cells' update passes): SWF's hook calls on to that plugin's.
 - The cells' update passes are rewritten in write_call<6>'s form (`call [rip + rel32]`), so a plugin hooking them after SWF chains too.
 - A family whose sites changed in any other way is left out, and its capability bit stays clear.
@@ -74,6 +74,9 @@ First release. Supports SE 1.5.97, AE 1.6.1170, AE 1.7.104 and AE 1.6.1179 (GOG)
 - `SWF_HOOK_OBJECT_UPDATE`: `NiAVObject::Update`, every subtree world update from its top (the task pool's 3D tasks, a
   flickering light's update), so a client sees the writes no job hook brackets.
 - `Write` for a plugin's scene writes: SWF makes the store between `SWF_EVENT_SCENE_WRITE`'s PRE and POST (the hidden bit, a geometry's shader and alpha properties, an alpha property's flags), so subscribers see them as they see the engine's writers.
+- `SWF_HOOK_SWITCH_CHILD_UPDATE`: `NiSwitchNode::OnVisible`'s update of a newly selected child (its revision marked current and
+  its downward update), which the engine makes in the cull, not the world update. `SWF_WRITE_SWITCH_CHILD_CURRENT` makes the
+  same write for a plugin that culls without the engine, and fires the hook's events around it as the engine's call does.
 - `SiteCount`, `ResolveSite` and `CheckIntegrity`.
 
 ### ABI notes
@@ -117,4 +120,7 @@ Within 0.x:
 - `SWF_ABI_MINOR` 14 added `SWF_EVENT_CHILD_DETACHED` (`SWF_ChildEvent`) to the structure family, from the detours it has.
 - `SWF_ABI_MINOR` 15 added `SWF_EVENT_CHILDREN_COMPACTED` to the structure family and `SWF_EVENT_MULTIBOUND_MOVED` to the moves
   (both `SWF_NodeEvent`), one detour each.
+- `SWF_ABI_MINOR` 16 added `SWF_HOOK_SWITCH_CHILD_UPDATE` and its family, `SWF_CAP_SWITCH_CHILD_CALLS`: a detour of
+  `NiSwitchNode::OnVisible` that fires only when the selected child is not current, around that write, made by SWF; and
+  `SWF_WRITE_SWITCH_CHILD_CURRENT`, which needs the family.
 - A client asks for the minor it was built with, so it connects only to a provider at least that new.
