@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 3 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind */
+#define SWF_ABI_MINOR 15 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES; 10: SWF_HOOK_CELL_PLACE_3D, SWF_CAP_CELL_PLACEMENT_CALLS; 11: SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_*, SWF_CAP_ALWAYS_RENDER; 12: SWF_HOOK_WATER_ADD, SWF_HOOK_WATER_FLOWMAP; 13: SWF_EVENT_3D_LOADED, SWF_CAP_LOADED_3D, SWF_HOOK_DISMEMBER_SHOW_ALL; 14: SWF_EVENT_CHILD_DETACHED; 15: SWF_EVENT_CHILDREN_COMPACTED, SWF_EVENT_MULTIBOUND_MOVED */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -53,6 +53,7 @@ typedef int32_t SWF_Result;
 #define SWF_RUNTIME_AE_1_6_1170 (1ull << 0)
 #define SWF_RUNTIME_SE_1_5_97 (1ull << 1)
 #define SWF_RUNTIME_AE_1_7_104 (1ull << 2)
+#define SWF_RUNTIME_AE_1_6_1179_GOG (1ull << 3)
 
 /* Candidate states reported by SWF_CandidateInfo::GetState. */
 #define SWF_STATE_IDLE 0
@@ -64,9 +65,9 @@ typedef uint64_t SWF_Caps;
 #define SWF_CAP_HIDDEN (1ull << 0)       /* SWF_EVENT_HIDDEN, SWF_FILTER_SHOW */
 #define SWF_CAP_SWITCH_INDEX (1ull << 1) /* SWF_EVENT_SWITCH_INDEX */
 #define SWF_CAP_FADE_RESET (1ull << 2)   /* SWF_EVENT_FADE_RESET */
-#define SWF_CAP_STRUCTURE (1ull << 3)          /* SWF_EVENT_CHILD_ATTACHED, SWF_EVENT_CHILD_DETACHING */
+#define SWF_CAP_STRUCTURE (1ull << 3)          /* SWF_EVENT_CHILD_ATTACHED, SWF_EVENT_CHILD_DETACHING, SWF_EVENT_CHILD_DETACHED, SWF_EVENT_CHILDREN_COMPACTED */
 #define SWF_CAP_SWITCH_STRUCTURAL (1ull << 4)  /* SWF_EVENT_SWITCH_STRUCTURAL */
-#define SWF_CAP_MOVES (1ull << 5)              /* SWF_EVENT_MOVED */
+#define SWF_CAP_MOVES (1ull << 5)              /* SWF_EVENT_MOVED, SWF_EVENT_MULTIBOUND_MOVED */
 #define SWF_CAP_FADE_CALLS (1ull << 6)         /* SWF_HOOK_FADE_* */
 #define SWF_CAP_NODE_CALLS (1ull << 7)         /* SWF_HOOK_CELL_*, collision (and SWF_HOOK_HAVOK_INIT), controllers, dismember */
 #define SWF_CAP_PROPERTY_CALLS (1ull << 8)     /* SWF_HOOK_PROPERTY_*, SWF_HOOK_LIGHTING_*, emittance */
@@ -78,6 +79,10 @@ typedef uint64_t SWF_Caps;
 #define SWF_CAP_TREE_LOD_CALLS (1ull << 14)    /* SWF_HOOK_TREE_LOD_REFILL, SWF_HOOK_INSTANCE_* */
 #define SWF_CAP_TREE_ANIM_CALLS (1ull << 15)   /* SWF_HOOK_TREE_ANIM_*, SWF_FILTER_CALL(SWF_HOOK_TREE_ANIM_REMOVE) */
 #define SWF_CAP_EFFECT_CALLS (1ull << 16)      /* SWF_HOOK_EFFECT_* */
+#define SWF_CAP_CELL_PLACEMENT_CALLS (1ull << 17) /* SWF_HOOK_CELL_PLACE_3D. A family of its own so that another plugin's patch
+                                                   * of the room placement fails only this bit, not the node calls */
+#define SWF_CAP_ALWAYS_RENDER (1ull << 18)          /* SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_* */
+#define SWF_CAP_LOADED_3D (1ull << 19)              /* SWF_EVENT_3D_LOADED */
 
 /* Subscription phases. Function-hook events fire PRE and POST around the engine call;
  * store events fire POST only. A subscription may ask for both. */
@@ -94,6 +99,11 @@ typedef uint64_t SWF_Caps;
 #define SWF_EVENT_SWITCH_STRUCTURAL 7 /* SWF_NodeEvent, after one of NiSwitchNode's own child edits */
 #define SWF_EVENT_MOVED 8             /* SWF_MovedEvent, after an engine writer moved a reference or node */
 #define SWF_EVENT_SCENE_WRITE 9       /* SWF_SceneWriteEvent, PRE and POST around a plugin's SWF_Api::Write */
+#define SWF_EVENT_ALWAYS_RENDER 10    /* SWF_AlwaysRenderEvent, after an object entered or left a portal graph's always-render list */
+#define SWF_EVENT_3D_LOADED 11        /* SWF_Loaded3DEvent, after a loader thread built a reference's 3D */
+#define SWF_EVENT_CHILD_DETACHED 12   /* SWF_ChildEvent, after an NiNode child edit took `child` out of `parent`'s list (abiMinor >= 14) */
+#define SWF_EVENT_CHILDREN_COMPACTED 13 /* SWF_NodeEvent, after the engine closed the gaps in a node's child list (abiMinor >= 15) */
+#define SWF_EVENT_MULTIBOUND_MOVED 14 /* SWF_NodeEvent, after a multibound node's world bound became another one (abiMinor >= 15) */
 
 /* Filter ids. A filter runs before the write and may veto it. */
 #define SWF_FILTER_SHOW 1 /* SWF_ShowFilterEvent: an engine LOD store about to clear kHidden */
@@ -208,14 +218,30 @@ typedef struct SWF_ChildEvent
 	void* parent; /* NiNode* */
 	void* child;  /* NiAVObject*; may be null (an empty slot set or detached) */
 	uint32_t unchanged; /* CHILD_ATTACHED from SetAt: the slot already held `child` */
-	uint32_t reserved;
+	uint32_t flags;     /* SWF_CHILD_* (abiMinor >= 4) */
 } SWF_ChildEvent;
+
+/* SWF_EVENT_CHILD_DETACHED fires only for a child that was in the list before the engine's edit and is not in its slot after it, so
+ * never for a null child, and never for what a class keeps outside NiNode's list (BSParticleSystemManager's world-space systems).
+ * An override that calls NiNode's edit reports it twice, as with CHILD_DETACHING.
+ * SWF holds a reference on `child` from before the engine's edit until the event's last callback returned, so its address isn't
+ * another object's until then. If that reference is the last one, SWF destroys the child right after, on this thread, where the
+ * engine's own detach would have. A subscriber that doesn't want that takes a reference of its own in the callback. */
+
+/* SWF_ChildEvent::flags. A CHILD_DETACHING or CHILD_DETACHED that is the first half of a move: an attach or set is taking `child` from
+ * its parent, and CHILD_ATTACHED for `child` follows on the same thread before that attach returns. */
+#define SWF_CHILD_REPARENT 1u
 
 typedef struct SWF_NodeEvent
 {
 	SWF_EventHeader header;
 	void* node;
 } SWF_NodeEvent;
+
+/* SWF_EVENT_CHILDREN_COMPACTED fires only when a child is in another slot than before. The children, their order and their parent are the
+ * same, and no child edit reports it. NiAVObject's own parent index isn't set yet: the list is what says the slots.
+ * SWF_EVENT_MULTIBOUND_MOVED fires only for a write that changed the bound, in BSMultiBoundNode's UpdateWorldBound, which every update
+ * pass of such a node runs. Some nodes get theirs from an update whose top is another object, after that object's own writes. */
 
 /* Writers of SWF_EVENT_MOVED. */
 #define SWF_MOVE_ANIMATION_GRAPH_PLACE 0  /* FUN_14066afa0: the animation graph placed a reference */
@@ -235,6 +261,38 @@ typedef struct SWF_MovedEvent
 	uint32_t writer;  /* SWF_MOVE_* */
 	uint32_t keyKind; /* SWF_MOVED_KEY_* */
 } SWF_MovedEvent;
+
+/* SWF_EVENT_ALWAYS_RENDER (abiMinor >= 11). A portal graph's always-render list (BSPortalGraph +0x58, count +0x68) holds
+ * objects with no parent that ShadowSceneNode::OnVisible culls after the rooms. A reference whose 3D touches two or more
+ * portals when it is placed goes there: the placement queues it (graph +0x78) and takes it out of its room, and the
+ * graph's commit moves the queue into the list. The event fires on the writer's thread, once per object whose membership
+ * changed, after the writer, with phase POST. An object that left is held by SWF until the callback returns. A graph's
+ * destructor fires `removed` for each object still listed before it runs. An edit nested in another (SE's commit calls
+ * the add) is reported by the outer one. */
+#define SWF_ALWAYS_RENDER_ADDED 0
+#define SWF_ALWAYS_RENDER_REMOVED 1
+
+typedef struct SWF_AlwaysRenderEvent
+{
+	SWF_EventHeader header;
+	void* graph;     /* BSPortalGraph* */
+	void* object;    /* NiAVObject* */
+	uint32_t change; /* SWF_ALWAYS_RENDER_ADDED or SWF_ALWAYS_RENDER_REMOVED */
+	uint32_t hook;   /* the writer: SWF_HOOK_PORTAL_GRAPH_* */
+} SWF_AlwaysRenderEvent;
+
+/* SWF_EVENT_3D_LOADED (abiMinor >= 13). A queued reference's load task (QueuedReference::RunLoad3D, which the actor, character
+ * and tree tasks share) called TESObjectREFR::Load3D and is about to store the result in the task. The object is complete and
+ * has no parent; the game attaches it later, usually on another thread, or drops it if the task is cancelled. Fires on the
+ * loader thread, with phase POST. The caller's reference keeps the object alive through the callback; take one of your own to
+ * keep it longer. Until the callback returns no other thread can reach the subtree's nodes, but the shader properties, alpha
+ * properties, materials and geometry buffers that clones of one model share may be written by other threads. A load that
+ * returned no 3D fires nothing. */
+typedef struct SWF_Loaded3DEvent
+{
+	SWF_EventHeader header;
+	void* object; /* NiAVObject*, never null */
+} SWF_Loaded3DEvent;
 
 /* Engine call hooks. SWF_EVENT_CALL(hook) fires PRE before and POST after the engine function,
  * on the calling thread. `args` holds its arguments in order: pointers and unsigned integers
@@ -336,7 +394,94 @@ typedef struct SWF_CallEvent
                                                * recursive over the object's geometries: each alpha's threshold (+0x32) swapped
                                                * inline between the unharvested and harvested values. From the harvest and the
                                                * harvestable 3D's setup */
-#define SWF_HOOK_COUNT 58
+/* SWF_CAP_MATERIAL_CALLS */
+#define SWF_HOOK_WATER_NORMALS_UPDATE 58      /* 0x520fa0 (TESWaterNormals*): the water object's per-frame material update, from
+                                               * TESWaterSystem::Update and AddWater. While the form's +0x23C flag is set it
+                                               * stores the queued normal textures into its BSWaterShaderMaterial (object +0x28)
+                                               * at +0x40-+0x58 as they finish loading, the default normal map until then; every
+                                               * call writes the normal scroll at +0x100-+0x11C */
+/* SWF_CAP_NODE_CALLS */
+#define SWF_HOOK_REFERENCE_ENABLE 59          /* 0xa3dd90 (TESObjectREFR*, bool fadeIn, bool, handle*, uint32) -> bool: Papyrus
+                                               * Enable's; a 3D LOD type of 9 (+0x153) that a faded Disable left is reset to the
+                                               * model's inline, on the VM thread */
+/* SWF_CAP_PROPERTY_CALLS */
+#define SWF_HOOK_SET_REFRACTION 60            /* 0x14ad9c0 NiAVObject::SetRefraction (object, bool on, float power, bool). It
+                                               * recurses, so each geometry of the subtree is its own call: kTempRefraction
+                                               * through SetFlags, then on a Lighting property the refraction power stored into
+                                               * its material (+0x84) inline */
+/* SWF_CAP_MATERIAL_CALLS */
+#define SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE 61 /* BSNiAlphaPropertyTestRefController slot 0x27 (controller, data): the
+                                                      * target NiAlphaProperty's threshold (+0x32) stored inline */
+/* SWF_CAP_EFFECT_CALLS */
+#define SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA 62 /* BSEffectShaderProperty slot 0x31 (property, float alpha): material +0x54. From
+                                               * decal fades and BSShaderUtil::SetMaterialAlpha */
+#define SWF_HOOK_EFFECT_DATA_SET 63           /* 0x267da0 (BSShaderProperty*, BSEffectShaderData*): a shader property's effect
+                                               * data (+0x68), from an effect shader's attach and detach walks. The property's
+                                               * render passes are rebuilt (+0x34 = 0x7fffffff): a Lighting property gains or
+                                               * loses its membrane pass */
+/* SWF_CAP_NODE_CALLS */
+#define SWF_HOOK_ANIMATED_CELL_OBJECTS 64     /* 0x6d3770 (job data): the "Animated cell object update" job of the main update's
+                                               * lists. Havok's node transforms (SWF_HOOK_HAVOK_NODE_TRANSFORM) during the call
+                                               * are those it drives; their children's world update runs inside it, so its POST
+                                               * is the point where every node it moved is written */
+#define SWF_HOOK_PARTICLES_JOB 65          /* 0x6d31a0 (): the "Particles" job of the main update's lists. It runs the particle
+                                               * systems' updates (job list 10) and waits for them, so at its POST every system it
+                                               * updated, and its world bound, is written */
+#define SWF_HOOK_UPDATE_CELL_NODE 66       /* 0x659790 (NiAVObject*): one animated reference root's world update (flags
+                                               * 0x2000), a job the Animated cell object update queues for each such root. It
+                                               * writes the root's subtree transforms and bounds (particle effects' roots among
+                                               * them), then releases the job's reference: the object may be gone at POST */
+#define SWF_HOOK_ADD_LIGHT 67              /* 0x14a0940 ShadowSceneNode::AddLight (node, NiLight*, const LIGHT_CREATE_PARAMS*) ->
+                                               * BSLight*: makes the light's BSLight and queues it for the node's active lists
+                                               * (applied once a drawn frame). Any thread */
+#define SWF_HOOK_ADD_BSLIGHT 68            /* 0x14a0c40 ShadowSceneNode::AddLight (node, BSLight*): queues an existing BSLight */
+#define SWF_HOOK_REMOVE_LIGHT 69           /* 0x14a1250 ShadowSceneNode::RemoveLight (node, const NiPointer<BSLight>*): queues the
+                                               * light's removal, unless the node's allowLightRemoveQueues (+0x300) is clear. Also
+                                               * the path of RemoveLight (node, NiLight*) and ClearLightArrays */
+#define SWF_HOOK_OBJECT_UPDATE 70          /* 0xd1bf70 NiAVObject::Update (object, NiUpdateData*): a subtree's world update
+                                               * from its top (its downward pass, then the bounds up the parents). Every caller,
+                                               * the task pool's 3D tasks and a flickering light's update among them */
+#define SWF_HOOK_PROCESS_QUEUED_LIGHTS 71  /* 0x14a2170 ShadowSceneNode::ProcessAllQueuedLights (BSCullingProcess*): the four
+                                               * scene graphs' light queues applied to their lists, then the lights' re-walk and
+                                               * LOD fade (BSLight::CullAndFade). Once a drawn frame, on the thread drawing it */
+#define SWF_HOOK_CELL_LIGHT_COLORS 72      /* 0x2b4390 (TESObjectCELL*, float): a loaded cell's weather-driven colours, from the
+                                               * cell's managed-nodes job: the NiLight diffuse (+0x11C) of its references whose
+                                               * light follows the region's weather, stored inline */
+/* SWF_CAP_EFFECT_CALLS */
+#define SWF_HOOK_EFFECT_GET_RENDER_PASSES 73 /* BSEffectShaderProperty slot 0x2A (property, geometry, uint32 flags, accumulator)
+                                              * -> passes: the effect property's passes for a draw, on the thread that culls it.
+                                              * The fade values it stores inline (the property's alpha) are written by its POST */
+/* SWF_CAP_CELL_PLACEMENT_CALLS */
+#define SWF_HOOK_CELL_PLACE_3D 74 /* 0x2c43f0 (TESObjectCELL*, TESObjectREFR*, bool recheck, bool skipLinked): a reference's
+                                  * 3D placed in the cell's rooms. It walks the cell's room map (LOADED_CELL_DATA +0xB0) and
+                                  * attaches the 3D under the room whose shape holds its world bound centre, as that bound is at
+                                  * the call. From the 3D attach (SWF_HOOK_CELL_PLACE_REFERENCE's, at once or from the task queue),
+                                  * TESObjectCELL::AttachReference, the managed-nodes update, actor moves and RaceSexMenu */
+/* SWF_CAP_ALWAYS_RENDER: every write of a portal graph's always-render list (SWF_EVENT_ALWAYS_RENDER) */
+#define SWF_HOOK_PORTAL_GRAPH_COMMIT 75  /* 0xe15490 (BSPortalGraph*): the queued adds (+0x78) into the list, the queued removals
+                                          * (+0x90) out of it, under the graph lock. Main::Update's job and ShadowSceneNode's,
+                                          * on ShadowSceneNode +0x228 */
+#define SWF_HOOK_PORTAL_GRAPH_ADD 76     /* 0xe152b0 (BSPortalGraph*, NiAVObject*): an object added at once, if absent. The cell
+                                          * attach's category nodes */
+#define SWF_HOOK_PORTAL_GRAPH_REMOVE 77  /* 0xe153d0 (BSPortalGraph*, NiAVObject*): an object removed at once. The cell detach,
+                                          * ShadowSceneNode's removal */
+#define SWF_HOOK_PORTAL_GRAPH_DESTROY 78 /* 0xe147d0 ~BSPortalGraph (BSPortalGraph*): the list released with the graph */
+/* SWF_CAP_PROPERTY_CALLS */
+#define SWF_HOOK_WATER_ADD 79     /* 0x523280 TESWaterSystem::AddWater (system, NiAVObject* water, TESWaterForm*, float height,
+                                   * multi-bounds, bool, bool): a water shape set up inline. Its BSWaterShaderProperty
+                                   * (shape +0x128) takes the plane (+0xA0-+0xAC) and water flags (+0x88), and the form's
+                                   * material through SetMaterial. A cell's water is attached to the scene before this
+                                   * call, so the POST is where its property is complete */
+#define SWF_HOOK_WATER_FLOWMAP 80 /* 0x5195d0 (system, TESObjectCELL*, BSGeometry* water): a cell water shape's flowmap
+                                   * set up inline, from TESObjectCELL::BeginAttach after AddWater. Its
+                                   * BSWaterShaderProperty takes the cell and flowmap offsets (+0x90-+0x9C) and the
+                                   * flowmap and blend-normals water flags (+0x88, 0x8000 and 0x10000) */
+/* SWF_CAP_NODE_CALLS */
+#define SWF_HOOK_DISMEMBER_SHOW_ALL 81 /* 0xd31df0 (NiAVObject*, const char* except): every partition of each
+                                        * BSDismemberSkinInstance under the object shown, inline, skipping objects named
+                                        * except. A head attach does it on its loader thread, after the actor's 3D was loaded.
+                                        * Recursive: one call per object, a geometry's own with the writes */
+#define SWF_HOOK_COUNT 82
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they

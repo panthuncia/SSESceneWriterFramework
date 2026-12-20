@@ -51,6 +51,27 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 			f[SWF_HOOK_REFERENCE_DISABLE] = 56491;
 			f[SWF_HOOK_ENABLE_COMMAND] = 22095;
 			f[SWF_HOOK_FLORA_HARVEST_ALPHAS] = 14867;
+			f[SWF_HOOK_WATER_NORMALS_UPDATE] = 32170;  // FUN_140520fa0
+			f[SWF_HOOK_REFERENCE_ENABLE] = 56492;
+			f[SWF_HOOK_SET_REFRACTION] = 106513;
+			f[SWF_HOOK_EFFECT_DATA_SET] = 17356;
+			f[SWF_HOOK_ANIMATED_CELL_OBJECTS] = 39100;
+			f[SWF_HOOK_PARTICLES_JOB] = 39088;
+			f[SWF_HOOK_UPDATE_CELL_NODE] = 36995;
+			f[SWF_HOOK_ADD_LIGHT] = 106326;
+			f[SWF_HOOK_ADD_BSLIGHT] = 106327;
+			f[SWF_HOOK_REMOVE_LIGHT] = 106332;
+			f[SWF_HOOK_OBJECT_UPDATE] = 70251;
+			f[SWF_HOOK_PROCESS_QUEUED_LIGHTS] = 106337;
+			f[SWF_HOOK_CELL_LIGHT_COLORS] = 18895;
+			f[SWF_HOOK_CELL_PLACE_3D] = 19165;
+			f[SWF_HOOK_PORTAL_GRAPH_COMMIT] = 76141;   // FUN_140e15490
+			f[SWF_HOOK_PORTAL_GRAPH_ADD] = 76139;      // FUN_140e152b0
+			f[SWF_HOOK_PORTAL_GRAPH_REMOVE] = 76140;   // FUN_140e153d0
+			f[SWF_HOOK_PORTAL_GRAPH_DESTROY] = 76126;  // ~BSPortalGraph, FUN_140e147d0
+			f[SWF_HOOK_WATER_ADD] = 32179;             // TESWaterSystem::AddWater, FUN_140523280
+			f[SWF_HOOK_WATER_FLOWMAP] = 32031;         // FUN_1405195d0
+			f[SWF_HOOK_DISMEMBER_SHOW_ALL] = 70775;    // FUN_140d31df0
 			return f;
 		}
 
@@ -76,6 +97,7 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 				{ 200333, ".?AVBSFaceGenNiNode@@" },
 			} },
 			.removeAllChildren = 70295,  // FUN_140d1d630: every child let go at once, bypassing the slots
+			.compactChildren = 15747,    // FUN_14021a140: a child list's gaps closed (every caller passes NiNode::children)
 			.niSwitchNode = { 237185, ".?AVNiSwitchNode@@" },
 			// The implementations in those slots (0x35, 0x37-0x3C): BSParticleSystemManager overrides all seven, BGSDecalNode the
 			// attach, BSFaceGenNiNode none.
@@ -90,6 +112,7 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 			.reference3DPosition = 19517,  // TESObjectREFR::Update3DPosition
 			.graphAnimation = 20120,       // FUN_1402f75a0
 			.projectileUpdate3D = 44126,   // Projectile::Update3D (slot 0xAD; ArrowProjectile's tail-jumps into it)
+			.multiBoundUpdate = 76692,     // BSMultiBoundNode::UpdateWorldBound (slot 0x2F)
 			.selectiveUpdateCalls = { { { 18894, 0x11a }, { 18889, 0xf5 } } },  // FUN_1402b41a0 (animated reference), FUN_1402b3ae0 (dynamic node)
 			.selectiveUpdateBytes = { 0xFF, 0x90, 0x68, 0x01, 0x00, 0x00 },
 			.functions = Functions(),
@@ -125,6 +148,10 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 			.effectFloatController = { 255445, ".?AVBSEffectShaderPropertyFloatController@@" },
 			.effectColorController = { 255447, ".?AVBSEffectShaderPropertyColorController@@" },
 			.effectMaterial = { 255190, ".?AVBSEffectShaderMaterial@@" },
+			.alphaTestRefController = { 255449, ".?AVBSNiAlphaPropertyTestRefController@@" },
+			.effectProperty = { 254763, ".?AVBSEffectShaderProperty@@" },
+			.loaded3DAssign = 13178,             // FUN_140196360
+			.loaded3DStore = { 13019, 0xd5 },    // QueuedReference::RunLoad3D, FUN_14018e180
 			.scene = { .flags = 0xF4, .alphaProperty = 0x120, .shaderProperty = 0x128, .alphaFlags = 0x30, .refCount = 0x8, .deleteThisSlot = 1 },
 		};
 	}

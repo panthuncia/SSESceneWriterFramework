@@ -529,7 +529,7 @@ namespace swf::inline SWF_NAMESPACE::tables::se_1_5_97
 		// BSFadeNode::currentFade (+0x130) stored inline as 0 or 1.0, next to flag bit 14 set or
 		// cleared. Covers cell placements, the sky cell, FUN_14027ddc0's no-snap branches (moved to
 		// FUN_1402811c0 on SE), Explosion::Load3D and the SE counterpart of every AE entry. SE sometimes sets
-		// bit 14 before the store ("or first").
+		// bit 14 before the store ("or first"). The cell attach's 1.0 stored after bit 15 is set is in FUN_1402811c0 too.
 		constexpr StoreValueSite kFadeResetStores[] = {
 			{ 0x274f98, { 0x89, 0xb0, 0x30, 0x01, 0x00, 0x00 }, 6, Operand::RAX, Operand::RSI },  // FUN_140274f10 (AE FUN_1402bc1f0)
 			{ 0x27445e, { 0x89, 0xb8, 0x30, 0x01, 0x00, 0x00 }, 6, Operand::RAX, Operand::RDI },  // FUN_1402743d0 (AE FUN_1402bb690)
@@ -543,6 +543,7 @@ namespace swf::inline SWF_NAMESPACE::tables::se_1_5_97
 			{ 0x73c635, { 0xc7, 0x80, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f }, 10, Operand::RAX, StoreValueSite::kImmediate, kOne },  // FUN_14073c410 (AE FUN_1407d4440)
 			{ 0x75493d, { 0xc7, 0x80, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f }, 10, Operand::RAX, StoreValueSite::kImmediate, kOne },  // FUN_140754820 (AE FUN_1407ee3e0; or first)  // UNCONFIRMED: function pair by vcall sequence only
 			{ 0x6a0549, { 0xc7, 0x80, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f }, 10, Operand::RAX, StoreValueSite::kImmediate, kOne },  // PlayerCharacter::Load3D (Ghidra: PlayerCharacter::CheckCast)  // UNCONFIRMED: AE writes these flags with one merged MOV, so the AE table has no counterpart
+			{ 0x2812d0, { 0xc7, 0x83, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f }, 10, Operand::RBX, StoreValueSite::kImmediate, kOne },  // FUN_1402811c0 (AE FUN_1402d1280's and FUN_1402d5090's bit-15-then-store)
 		};
 	}
 

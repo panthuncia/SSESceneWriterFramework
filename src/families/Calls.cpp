@@ -1,5 +1,6 @@
 // The call families: engine functions hooked as SWF_EVENT_CALL(hook), PRE and POST with their
 // arguments. Signatures are the engine's, with engine types as pointers.
+#include "families/AlwaysRender.h"
 #include "families/CallHook.h"
 #include "families/DetourFamilies.h"
 
@@ -35,10 +36,27 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using RemoveController = Hook<SWF_HOOK_REMOVE_CONTROLLER, void(void*, void*)>;
 		using HavokNodeTransform = Hook<SWF_HOOK_HAVOK_NODE_TRANSFORM, void(void*, const void*)>;
 		using DismemberPartition = Hook<SWF_HOOK_DISMEMBER_PARTITION, void(void*, std::uint16_t, bool)>;
+		using DismemberShowAll = Hook<SWF_HOOK_DISMEMBER_SHOW_ALL, void(void*, const char*)>;
 		using BipedDismemberPartitions = Hook<SWF_HOOK_BIPED_DISMEMBER_PARTITIONS, void(void*, void*, void*, std::int32_t, bool)>;
 		using HavokInit = Hook<SWF_HOOK_HAVOK_INIT, void(void*, void*, void*)>;
 		using ReferenceDisable = Hook<SWF_HOOK_REFERENCE_DISABLE, bool(void*, bool, bool, void*, std::uint32_t)>;
 		using EnableCommand = Hook<SWF_HOOK_ENABLE_COMMAND, bool(void*, void*, void*, void*, void*, void*, void*, void*)>;
+		using ReferenceEnable = Hook<SWF_HOOK_REFERENCE_ENABLE, bool(void*, bool, bool, void*, std::uint32_t)>;
+		using AnimatedCellObjects = Hook<SWF_HOOK_ANIMATED_CELL_OBJECTS, void(void*)>;
+		using ParticlesJob = Hook<SWF_HOOK_PARTICLES_JOB, void()>;
+		using UpdateCellNode = Hook<SWF_HOOK_UPDATE_CELL_NODE, void(void*)>;
+		using AddLight = Hook<SWF_HOOK_ADD_LIGHT, void*(void*, void*, const void*)>;
+		using AddBSLight = Hook<SWF_HOOK_ADD_BSLIGHT, void(void*, void*)>;
+		using RemoveLight = Hook<SWF_HOOK_REMOVE_LIGHT, void(void*, const void*)>;
+		using ObjectUpdate = Hook<SWF_HOOK_OBJECT_UPDATE, void(void*, void*)>;
+		using ProcessQueuedLights = Hook<SWF_HOOK_PROCESS_QUEUED_LIGHTS, void(void*)>;
+		using CellLightColors = Hook<SWF_HOOK_CELL_LIGHT_COLORS, void(void*, float)>;
+		using CellPlace3D = Hook<SWF_HOOK_CELL_PLACE_3D, void(void*, void*, bool, bool)>;
+
+		using PortalGraphCommit = always_render::ListHook<SWF_HOOK_PORTAL_GRAPH_COMMIT, void(void*)>;
+		using PortalGraphAdd = always_render::ListHook<SWF_HOOK_PORTAL_GRAPH_ADD, void(void*, void*)>;
+		using PortalGraphRemove = always_render::ListHook<SWF_HOOK_PORTAL_GRAPH_REMOVE, void(void*, void*)>;
+		using PortalGraphDestroy = always_render::ListHook<SWF_HOOK_PORTAL_GRAPH_DESTROY, void(void*)>;
 
 		using PropertySetFlags = Hook<SWF_HOOK_PROPERTY_SET_FLAGS, void(void*, std::uint8_t, bool)>;
 		using PropertySetMaterial = Hook<SWF_HOOK_PROPERTY_SET_MATERIAL, void(void*, void*, bool)>;
@@ -49,6 +67,9 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using PropertiesProjectedUV = Hook<SWF_HOOK_PROPERTIES_PROJECTED_UV, std::uint64_t(void*, void*)>;
 		using SetExternalEmittance = Hook<SWF_HOOK_SET_EXTERNAL_EMITTANCE, std::uint64_t(void*, void*)>;
 		using SkySetColor = Hook<SWF_HOOK_SKY_SET_COLOR, void(void*, void*, void*, float)>;
+		using SetRefraction = Hook<SWF_HOOK_SET_REFRACTION, void(void*, bool, float, bool)>;
+		using WaterAdd = Hook<SWF_HOOK_WATER_ADD, void(void*, void*, void*, float, const void*, bool, bool)>;
+		using WaterFlowmap = Hook<SWF_HOOK_WATER_FLOWMAP, void(void*, void*, void*)>;
 
 		using GeometryAttachAlpha = Hook<SWF_HOOK_GEOMETRY_ATTACH_ALPHA, void(void*, void*)>;
 		using AlphasSetThreshold = Hook<SWF_HOOK_ALPHAS_SET_THRESHOLD, std::uint64_t(void*, void*)>;
@@ -67,6 +88,8 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using MaterialClearTextures = Hook<SWF_HOOK_MATERIAL_CLEAR_TEXTURES, void(void*), V>;
 		template <std::uint32_t V>
 		using MaterialReceiveValues = Hook<SWF_HOOK_MATERIAL_RECEIVE_VALUES, void(void*, bool, bool, bool, bool, bool), V>;
+		using WaterNormalsUpdate = Hook<SWF_HOOK_WATER_NORMALS_UPDATE, void(void*)>;
+		using AlphaTestRefControllerUpdate = Hook<SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE, void(void*, void*)>;
 
 		template <std::uint32_t V>
 		using ActorSetAlpha = Hook<SWF_HOOK_ACTOR_SET_ALPHA, void(void*, float), V>;
@@ -97,6 +120,29 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using EffectFloatControllerUpdate = Hook<SWF_HOOK_EFFECT_FLOAT_CONTROLLER_UPDATE, void(void*, void*)>;
 		using EffectColorControllerUpdate = Hook<SWF_HOOK_EFFECT_COLOR_CONTROLLER_UPDATE, void(void*, void*)>;
 		using EffectMaterialCopyMembers = Hook<SWF_HOOK_EFFECT_MATERIAL_COPY_MEMBERS, void(void*, void*)>;
+		using EffectSetMaterialAlpha = Hook<SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA, void(void*, float)>;
+		using EffectGetRenderPasses = Hook<SWF_HOOK_EFFECT_GET_RENDER_PASSES, void*(void*, void*, std::uint32_t, void*)>;
+		using EffectDataSet = Hook<SWF_HOOK_EFFECT_DATA_SET, void(void*, void*)>;
+
+		/// The load task's store of Load3D's result: the event fires before the task holds the object.
+		struct Loaded3DStore
+		{
+			static inline void* (*original)(void*, void*) = nullptr;
+
+			static void* Thunk(void* slot, void* object)
+			{
+				if (object) {
+					SWF_Loaded3DEvent event{};
+					event.header.size = sizeof(event);
+					event.header.id = SWF_EVENT_3D_LOADED;
+					event.object = object;
+					dispatch::Fire(event.header);
+				}
+				return original(slot, object);
+			}
+
+			static void* ThunkAddress() { return reinterpret_cast<void*>(&Thunk); }
+		};
 
 		/// What a family hooks: detours at function starts, vtable slots swapped, and call sites.
 		struct Plan
@@ -126,6 +172,16 @@ namespace swf::inline SWF_NAMESPACE::detours
 
 		const char* NameOf(SWF_Caps family);
 
+		// One call site of `engine`, rewritten to call S's thunk, which calls on to what the site called.
+		template <class S>
+		void PatchSite(Plan& plan, const hooking::Image& image, SWF_Caps family, std::uint32_t site, std::uintptr_t engine)
+		{
+			const std::uintptr_t current = hooking::ChainedCallTarget(image, site, engine, NameOf(family));
+			S::original = reinterpret_cast<decltype(S::original)>(current);
+			plan.sites.push_back({ site, 5, S::ThunkAddress() });
+			plan.siteTargets.push_back(current);
+		}
+
 		// Every call site of the hook's function, rewritten to call a thunk of its own (H<site>), which calls on to what the site
 		// called: the engine function, or another plugin's hook there that calls on to it (as write_call<5> keeps the call it took).
 		template <template <std::uint32_t> class H, std::uint32_t... V>
@@ -138,10 +194,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 			auto patch = [&]<class S>(std::uint32_t i) {
 				if (i >= sites.count)
 					return;
-				const std::uintptr_t current = hooking::ChainedCallTarget(image, sites.offsets[i], engine, NameOf(family));
-				S::original = reinterpret_cast<decltype(S::original)>(current);
-				plan.sites.push_back({ sites.offsets[i], 5, S::ThunkAddress() });
-				plan.siteTargets.push_back(current);
+				PatchSite<S>(plan, image, family, sites.offsets[i], engine);
 			};
 			(patch.template operator()<H<V>>(V), ...);
 			plan.targets.push_back(engine);
@@ -195,9 +248,20 @@ namespace swf::inline SWF_NAMESPACE::detours
 				DetourAt<HavokNodeTransform>(plan, hooking::At(image, targets.functions[SWF_HOOK_HAVOK_NODE_TRANSFORM]));
 				DetourAt<DismemberPartition>(plan, hooking::At(image, targets.functions[SWF_HOOK_DISMEMBER_PARTITION]));
 				DetourAt<BipedDismemberPartitions>(plan, hooking::At(image, targets.functions[SWF_HOOK_BIPED_DISMEMBER_PARTITIONS]));
+				DetourAt<DismemberShowAll>(plan, hooking::At(image, targets.functions[SWF_HOOK_DISMEMBER_SHOW_ALL]));
 				DetourAt<HavokInit>(plan, hooking::At(image, targets.functions[SWF_HOOK_HAVOK_INIT]));
 				DetourAt<ReferenceDisable>(plan, hooking::At(image, targets.functions[SWF_HOOK_REFERENCE_DISABLE]));
 				DetourAt<EnableCommand>(plan, hooking::At(image, targets.functions[SWF_HOOK_ENABLE_COMMAND]));
+				DetourAt<ReferenceEnable>(plan, hooking::At(image, targets.functions[SWF_HOOK_REFERENCE_ENABLE]));
+				DetourAt<AnimatedCellObjects>(plan, hooking::At(image, targets.functions[SWF_HOOK_ANIMATED_CELL_OBJECTS]));
+				DetourAt<ParticlesJob>(plan, hooking::At(image, targets.functions[SWF_HOOK_PARTICLES_JOB]));
+				DetourAt<UpdateCellNode>(plan, hooking::At(image, targets.functions[SWF_HOOK_UPDATE_CELL_NODE]));
+				DetourAt<AddLight>(plan, hooking::At(image, targets.functions[SWF_HOOK_ADD_LIGHT]));
+				DetourAt<AddBSLight>(plan, hooking::At(image, targets.functions[SWF_HOOK_ADD_BSLIGHT]));
+				DetourAt<RemoveLight>(plan, hooking::At(image, targets.functions[SWF_HOOK_REMOVE_LIGHT]));
+				DetourAt<ObjectUpdate>(plan, hooking::At(image, targets.functions[SWF_HOOK_OBJECT_UPDATE]));
+				DetourAt<ProcessQueuedLights>(plan, hooking::At(image, targets.functions[SWF_HOOK_PROCESS_QUEUED_LIGHTS]));
+				DetourAt<CellLightColors>(plan, hooking::At(image, targets.functions[SWF_HOOK_CELL_LIGHT_COLORS]));
 				return true;
 			case SWF_CAP_PROPERTY_CALLS:
 				DetourAt<PropertySetFlags>(plan, hooking::At(image, targets.functions[SWF_HOOK_PROPERTY_SET_FLAGS]));
@@ -207,6 +271,9 @@ namespace swf::inline SWF_NAMESPACE::detours
 				DetourAt<PropertiesProjectedUV>(plan, hooking::At(image, targets.functions[SWF_HOOK_PROPERTIES_PROJECTED_UV]));
 				DetourAt<SetExternalEmittance>(plan, hooking::At(image, targets.functions[SWF_HOOK_SET_EXTERNAL_EMITTANCE]));
 				DetourAt<SkySetColor>(plan, hooking::At(image, targets.functions[SWF_HOOK_SKY_SET_COLOR]));
+				DetourAt<SetRefraction>(plan, hooking::At(image, targets.functions[SWF_HOOK_SET_REFRACTION]));
+				DetourAt<WaterAdd>(plan, hooking::At(image, targets.functions[SWF_HOOK_WATER_ADD]));
+				DetourAt<WaterFlowmap>(plan, hooking::At(image, targets.functions[SWF_HOOK_WATER_FLOWMAP]));
 				SwapSlot<LightingSetMaterialAlpha>(plan, image, targets.lightingProperty, 0x31);
 				SwapSlot<LightingGetRenderPasses>(plan, image, targets.lightingProperty, 0x2A);
 				return true;
@@ -222,6 +289,8 @@ namespace swf::inline SWF_NAMESPACE::detours
 				SwapSlot<FloatControllerUpdate>(plan, image, targets.floatController, 0x27);
 				SwapSlot<ColorControllerUpdate>(plan, image, targets.colorController, 0x27);
 				SwapMaterials(plan, image, targets, std::make_integer_sequence<std::uint32_t, 14>{});
+				DetourAt<WaterNormalsUpdate>(plan, hooking::At(image, targets.functions[SWF_HOOK_WATER_NORMALS_UPDATE]));
+				SwapSlot<AlphaTestRefControllerUpdate>(plan, image, targets.alphaTestRefController, 0x27);
 				return true;
 			case SWF_CAP_ACTOR_CALLS:
 				SwapSlot<ActorSetAlpha<0>>(plan, image, targets.actors[0], 0xE1);
@@ -256,6 +325,25 @@ namespace swf::inline SWF_NAMESPACE::detours
 				SwapSlot<EffectFloatControllerUpdate>(plan, image, targets.effectFloatController, 0x27);
 				SwapSlot<EffectColorControllerUpdate>(plan, image, targets.effectColorController, 0x27);
 				SwapSlot<EffectMaterialCopyMembers>(plan, image, targets.effectMaterial, 0x02);
+				SwapSlot<EffectSetMaterialAlpha>(plan, image, targets.effectProperty, 0x31);
+				SwapSlot<EffectGetRenderPasses>(plan, image, targets.effectProperty, 0x2A);
+				DetourAt<EffectDataSet>(plan, hooking::At(image, targets.functions[SWF_HOOK_EFFECT_DATA_SET]));
+				return true;
+			case SWF_CAP_CELL_PLACEMENT_CALLS:
+				DetourAt<CellPlace3D>(plan, hooking::At(image, targets.functions[SWF_HOOK_CELL_PLACE_3D]));
+				return true;
+			case SWF_CAP_ALWAYS_RENDER:
+				DetourAt<PortalGraphCommit>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_COMMIT]));
+				DetourAt<PortalGraphAdd>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_ADD]));
+				DetourAt<PortalGraphRemove>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_REMOVE]));
+				DetourAt<PortalGraphDestroy>(plan, hooking::At(image, targets.functions[SWF_HOOK_PORTAL_GRAPH_DESTROY]));
+				return true;
+			case SWF_CAP_LOADED_3D:
+				if (readSlots) {
+					const std::uintptr_t assign = hooking::At(image, targets.loaded3DAssign);
+					PatchSite<Loaded3DStore>(plan, image, family, targets.loaded3DStore, assign);
+					plan.targets.push_back(assign);
+				}
 				return true;
 			default:
 				return false;
@@ -287,6 +375,12 @@ namespace swf::inline SWF_NAMESPACE::detours
 				return "tree animation calls";
 			case SWF_CAP_EFFECT_CALLS:
 				return "effect calls";
+			case SWF_CAP_CELL_PLACEMENT_CALLS:
+				return "cell placement calls";
+			case SWF_CAP_ALWAYS_RENDER:
+				return "always-render";
+			case SWF_CAP_LOADED_3D:
+				return "loaded 3D";
 			default:
 				return "calls";
 			}
@@ -347,13 +441,17 @@ namespace swf::inline SWF_NAMESPACE::detours
 	{
 		if (hook >= SWF_HOOK_FADE_ON_VISIBLE && hook <= SWF_HOOK_FADE_SET_LOD_TYPE)
 			return SWF_CAP_FADE_CALLS;
-		if ((hook >= SWF_HOOK_CELL_PLACE_REFERENCE && hook <= SWF_HOOK_BIPED_DISMEMBER_PARTITIONS) || (hook >= SWF_HOOK_HAVOK_INIT && hook <= SWF_HOOK_ENABLE_COMMAND))
+		if ((hook >= SWF_HOOK_CELL_PLACE_REFERENCE && hook <= SWF_HOOK_BIPED_DISMEMBER_PARTITIONS) || (hook >= SWF_HOOK_HAVOK_INIT && hook <= SWF_HOOK_ENABLE_COMMAND) ||
+			hook == SWF_HOOK_REFERENCE_ENABLE || hook == SWF_HOOK_ANIMATED_CELL_OBJECTS || hook == SWF_HOOK_PARTICLES_JOB || hook == SWF_HOOK_UPDATE_CELL_NODE ||
+			hook == SWF_HOOK_DISMEMBER_SHOW_ALL ||
+			(hook >= SWF_HOOK_ADD_LIGHT && hook <= SWF_HOOK_CELL_LIGHT_COLORS))
 			return SWF_CAP_NODE_CALLS;
-		if (hook >= SWF_HOOK_PROPERTY_SET_FLAGS && hook <= SWF_HOOK_SKY_SET_COLOR)
+		if ((hook >= SWF_HOOK_PROPERTY_SET_FLAGS && hook <= SWF_HOOK_SKY_SET_COLOR) || hook == SWF_HOOK_SET_REFRACTION || hook == SWF_HOOK_WATER_ADD || hook == SWF_HOOK_WATER_FLOWMAP)
 			return SWF_CAP_PROPERTY_CALLS;
 		if ((hook >= SWF_HOOK_GEOMETRY_ATTACH_ALPHA && hook <= SWF_HOOK_LAND_BLEND_PARAMS) || hook == SWF_HOOK_FLORA_HARVEST_ALPHAS)
 			return SWF_CAP_GEOMETRY_CALLS;
-		if (hook >= SWF_HOOK_FLOAT_CONTROLLER_UPDATE && hook <= SWF_HOOK_MATERIAL_RECEIVE_VALUES)
+		if ((hook >= SWF_HOOK_FLOAT_CONTROLLER_UPDATE && hook <= SWF_HOOK_MATERIAL_RECEIVE_VALUES) || hook == SWF_HOOK_WATER_NORMALS_UPDATE ||
+			hook == SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE)
 			return SWF_CAP_MATERIAL_CALLS;
 		if (hook == SWF_HOOK_FADE_SNAP)
 			return SWF_CAP_FADE_CALLS;
@@ -367,8 +465,13 @@ namespace swf::inline SWF_NAMESPACE::detours
 			return SWF_CAP_TREE_LOD_CALLS;
 		if (hook >= SWF_HOOK_TREE_ANIM_ADD && hook <= SWF_HOOK_TREE_ANIM_CLEAR)
 			return SWF_CAP_TREE_ANIM_CALLS;
-		if (hook >= SWF_HOOK_EFFECT_FLOAT_CONTROLLER_UPDATE && hook <= SWF_HOOK_EFFECT_MATERIAL_COPY_MEMBERS)
+		if ((hook >= SWF_HOOK_EFFECT_FLOAT_CONTROLLER_UPDATE && hook <= SWF_HOOK_EFFECT_MATERIAL_COPY_MEMBERS) || hook == SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA ||
+			hook == SWF_HOOK_EFFECT_DATA_SET || hook == SWF_HOOK_EFFECT_GET_RENDER_PASSES)
 			return SWF_CAP_EFFECT_CALLS;
+		if (hook == SWF_HOOK_CELL_PLACE_3D)
+			return SWF_CAP_CELL_PLACEMENT_CALLS;
+		if (hook >= SWF_HOOK_PORTAL_GRAPH_COMMIT && hook <= SWF_HOOK_PORTAL_GRAPH_DESTROY)
+			return SWF_CAP_ALWAYS_RENDER;
 		return 0;
 	}
 }

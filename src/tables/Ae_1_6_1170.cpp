@@ -534,7 +534,8 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 
 		// BSFadeNode::currentFade (+0x130) stored inline as 0 or 1.0, then flag bit 14 set or
 		// cleared. Covers cell placements, the sky cell, FUN_1402d1280's no-snap branches,
-		// Explosion::Load3D and every other store-then-bit-14 site in the image.
+		// Explosion::Load3D and every other store-then-bit-14 site in the image, and the cell attaches'
+		// 1.0 stored after bit 15 is set (FUN_1402d1280 and its at-position twin).
 		constexpr StoreValueSite kFadeResetStores[] = {
 			{ 0x2bc344, { 0x44, 0x89, 0xa0, 0x30, 0x01, 0x00, 0x00 }, 7, Operand::RAX, Operand::R12 },  // FUN_1402bc1f0
 			{ 0x2bb8f5, { 0x44, 0x89, 0xa0, 0x30, 0x01, 0x00, 0x00 }, 7, Operand::RAX, Operand::R12 },  // FUN_1402bb690
@@ -547,6 +548,8 @@ namespace swf::inline SWF_NAMESPACE::tables::ae_1_6_1170
 			{ 0x2e3c27, { 0xc7, 0x80, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f }, 10, Operand::RAX, StoreValueSite::kImmediate, kOne },  // Explosion::Load3D
 			{ 0x7d4791, { 0xc7, 0x80, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f }, 10, Operand::RAX, StoreValueSite::kImmediate, kOne },  // FUN_1407d4440
 			{ 0x7ee6ec, { 0xc7, 0x80, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f }, 10, Operand::RAX, StoreValueSite::kImmediate, kOne },  // FUN_1407ee3e0
+			{ 0x2d206c, { 0xc7, 0x83, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f }, 10, Operand::RBX, StoreValueSite::kImmediate, kOne },  // FUN_1402d1280 (cell attach): bit 15 set, then the store
+			{ 0x2d51a0, { 0xc7, 0x83, 0x30, 0x01, 0x00, 0x00, 0x00, 0x00, 0x80, 0x3f }, 10, Operand::RBX, StoreValueSite::kImmediate, kOne },  // FUN_1402d5090 (cell attach at): the same
 		};
 	}
 

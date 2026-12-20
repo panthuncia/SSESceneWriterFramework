@@ -93,7 +93,7 @@ namespace swf::clib
 		uint32_t SiteOffset() const { return raw.siteOffset; }
 	};
 
-	/// SWF_EVENT_CHILD_ATTACHED and SWF_EVENT_CHILD_DETACHING.
+	/// SWF_EVENT_CHILD_ATTACHED, SWF_EVENT_CHILD_DETACHING and SWF_EVENT_CHILD_DETACHED.
 	class ChildEvent : public EventView<SWF_ChildEvent>
 	{
 	public:
@@ -103,6 +103,14 @@ namespace swf::clib
 		RE::NiAVObject* Child() const { return static_cast<RE::NiAVObject*>(raw.child); }
 		/// CHILD_ATTACHED from SetAt: the slot already held the child.
 		bool Unchanged() const { return raw.unchanged != 0; }
+	};
+
+	/// SWF_EVENT_CHILDREN_COMPACTED: a node whose children are in other slots. SWF_EVENT_MULTIBOUND_MOVED: a multibound node with another bound.
+	class NodeEvent : public EventView<SWF_NodeEvent>
+	{
+	public:
+		using EventView::EventView;
+		RE::NiNode* Node() const { return static_cast<RE::NiNode*>(raw.node); }
 	};
 
 	/// SWF_EVENT_SWITCH_STRUCTURAL: one of a switch node's own child edits.
@@ -130,6 +138,14 @@ namespace swf::clib
 		}
 		const void* Key() const { return raw.key; }
 		uint32_t Writer() const { return raw.writer; }
+	};
+
+	/// SWF_EVENT_3D_LOADED: a reference's 3D, built by a loader thread and not attached yet.
+	class Loaded3DEvent : public EventView<SWF_Loaded3DEvent>
+	{
+	public:
+		using EventView::EventView;
+		RE::NiAVObject* Object() const { return static_cast<RE::NiAVObject*>(raw.object); }
 	};
 
 	/// SWF_EVENT_SCENE_WRITE: a plugin's write through SWF, before and after the store.
@@ -179,11 +195,19 @@ namespace swf::clib
 	template <>
 	struct TypedOf<SWF_EVENT_CHILD_DETACHING> { using type = ChildEvent; };
 	template <>
+	struct TypedOf<SWF_EVENT_CHILD_DETACHED> { using type = ChildEvent; };
+	template <>
+	struct TypedOf<SWF_EVENT_CHILDREN_COMPACTED> { using type = NodeEvent; };
+	template <>
+	struct TypedOf<SWF_EVENT_MULTIBOUND_MOVED> { using type = NodeEvent; };
+	template <>
 	struct TypedOf<SWF_EVENT_SWITCH_STRUCTURAL> { using type = SwitchStructuralEvent; };
 	template <>
 	struct TypedOf<SWF_EVENT_MOVED> { using type = MovedEvent; };
 	template <>
 	struct TypedOf<SWF_EVENT_SCENE_WRITE> { using type = SceneWriteEvent; };
+	template <>
+	struct TypedOf<SWF_EVENT_3D_LOADED> { using type = Loaded3DEvent; };
 	template <uint32_t Id>
 	using Typed = typename TypedOf<Id>::type;
 

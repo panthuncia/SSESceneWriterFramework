@@ -50,6 +50,10 @@ namespace swf::inline SWF_NAMESPACE
 			{ "tree-lod-calls", SWF_CAP_TREE_LOD_CALLS, false, &VerifyCalls<SWF_CAP_TREE_LOD_CALLS>, &InstallCalls<SWF_CAP_TREE_LOD_CALLS> },
 			{ "tree-anim-calls", SWF_CAP_TREE_ANIM_CALLS, false, &VerifyCalls<SWF_CAP_TREE_ANIM_CALLS>, &InstallCalls<SWF_CAP_TREE_ANIM_CALLS> },
 			{ "effect-calls", SWF_CAP_EFFECT_CALLS, false, &VerifyCalls<SWF_CAP_EFFECT_CALLS>, &InstallCalls<SWF_CAP_EFFECT_CALLS> },
+			{ "cell-placement-calls", SWF_CAP_CELL_PLACEMENT_CALLS, false, &VerifyCalls<SWF_CAP_CELL_PLACEMENT_CALLS>,
+				&InstallCalls<SWF_CAP_CELL_PLACEMENT_CALLS> },
+			{ "always-render", SWF_CAP_ALWAYS_RENDER, false, &VerifyCalls<SWF_CAP_ALWAYS_RENDER>, &InstallCalls<SWF_CAP_ALWAYS_RENDER> },
+			{ "loaded-3d", SWF_CAP_LOADED_3D, false, &VerifyCalls<SWF_CAP_LOADED_3D>, &InstallCalls<SWF_CAP_LOADED_3D> },
 		};
 	}
 
@@ -83,11 +87,18 @@ namespace swf::inline SWF_NAMESPACE
 			return SWF_CAP_FADE_RESET;
 		case SWF_EVENT_CHILD_ATTACHED:
 		case SWF_EVENT_CHILD_DETACHING:
+		case SWF_EVENT_CHILD_DETACHED:
+		case SWF_EVENT_CHILDREN_COMPACTED:
 			return SWF_CAP_STRUCTURE;
 		case SWF_EVENT_SWITCH_STRUCTURAL:
 			return SWF_CAP_SWITCH_STRUCTURAL;
 		case SWF_EVENT_MOVED:
+		case SWF_EVENT_MULTIBOUND_MOVED:
 			return SWF_CAP_MOVES;
+		case SWF_EVENT_ALWAYS_RENDER:
+			return SWF_CAP_ALWAYS_RENDER;
+		case SWF_EVENT_3D_LOADED:
+			return SWF_CAP_LOADED_3D;
 		default:
 			return ~0ull;
 		}

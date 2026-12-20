@@ -29,12 +29,13 @@ using SWF this way does not make the plugin a work based on SWF.
 
 ## Game versions
 
-SWF has tables for SE 1.5.97, AE 1.6.1170 and AE 1.7.104, and needs [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
+SWF has tables for SE 1.5.97, AE 1.6.1170, AE 1.7.104 and the GOG build AE 1.6.1179, and needs [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
 (SWF reads its `Data/SKSE/Plugins/version*-<version>.bin` itself, formats 1, 2 and 5, with no CommonLib). The detour families'
 functions and vtables are Address Library ids, one set for SE and one for every AE version; only the call sites inside a function
 are positioned per version. Without the database no detour family installs. The store families are per-version offsets from a
 program-wide scan of that version's executable, since a store's table must list every store and a scan is the only way to know that
-it does.
+it does. The GOG build is 1.6.1170's code at other addresses: it uses AE's ids and call sites, and its store tables are
+1.6.1170's moved site by site and checked against a scan of the GOG executable (`src/tables/Gog_1_6_1179.cpp`).
 
 ## Hook families
 
@@ -42,17 +43,20 @@ it does.
 |---|---|---|
 | hidden | 464 stores to `NiAVObject::flags` (+0xF4) that can change bit 0 | `SWF_EVENT_HIDDEN`; `SWF_FILTER_SHOW` at the 4 LOD show stores |
 | switch-index | 10 stores to `NiSwitchNode::index` (+0x12C) | `SWF_EVENT_SWITCH_INDEX` (on change) |
-| fade-reset | 11 inline `BSFadeNode::currentFade` (+0x130) resets | `SWF_EVENT_FADE_RESET` |
-| structure | NiNode's 7 child-edit implementations, the classes overriding them, and the remove-all | `SWF_EVENT_CHILD_ATTACHED`, `SWF_EVENT_CHILD_DETACHING` |
+| fade-reset | 13 inline `BSFadeNode::currentFade` (+0x130) resets | `SWF_EVENT_FADE_RESET` |
+| structure | NiNode's 7 child-edit implementations, the classes overriding them, the remove-all, and the closing of a child list's gaps | `SWF_EVENT_CHILD_ATTACHED`, `SWF_EVENT_CHILD_DETACHING`, `SWF_EVENT_CHILD_DETACHED`, `SWF_EVENT_CHILDREN_COMPACTED` |
 | switch-structural | NiSwitchNode's own 7 child edits | `SWF_EVENT_SWITCH_STRUCTURAL` |
-| moves | 4 reference movers (projectiles' world updates among them) and the cells' 2 update passes | `SWF_EVENT_MOVED` |
-| fade / node / property / geometry / material calls | 36 engine functions and vtable slots (see `SWF_HOOK_*` in `swf.h`) | `SWF_EVENT_CALL(hook)`, before and after, with the arguments |
+| moves | 4 reference movers (projectiles' world updates among them) the cells' 2 update passes, and the multibound nodes' bound update | `SWF_EVENT_MOVED`; `SWF_EVENT_MULTIBOUND_MOVED` |
+| fade / node / property / geometry / material calls | 44 engine functions and vtable slots (see `SWF_HOOK_*` in `swf.h`) | `SWF_EVENT_CALL(hook)`, before and after, with the arguments |
 | actor calls | `Actor::SetAlpha` on 3 vtables, and 3 actor move writers | `SWF_EVENT_CALL(hook)` |
 | decal calls | the 5 edits of a `BGSDecalNode`'s decal array | `SWF_EVENT_CALL(SWF_HOOK_DECAL_ARRAY_EDIT)` |
 | LOD segment calls | object LOD's segment show, hide and show-all, at all 9 of their call sites | `SWF_EVENT_CALL(hook)` |
 | tree LOD calls | the tree LOD refill at its 2 call sites, and the instance shape's AddGroup and RemoveGroup | `SWF_EVENT_CALL(hook)` |
 | tree animation calls | the tree manager's animation list: add, remove, clear | `SWF_EVENT_CALL(hook)`; `SWF_FILTER_CALL(SWF_HOOK_TREE_ANIM_REMOVE)` |
-| effect calls | the effect shader controllers and the effect material's rewrite | `SWF_EVENT_CALL(hook)` |
+| effect calls | the effect shader controllers, the effect material's rewrite, the effect property's material alpha, and a shader property's effect data | `SWF_EVENT_CALL(hook)` |
+| cell placement calls | the placement of a reference's 3D under one of its interior cell's rooms (`AttachRef3DToMultiBoundOrPortalGraph`) | `SWF_EVENT_CALL(SWF_HOOK_CELL_PLACE_3D)` |
+| always-render | the 4 writers of a portal graph's always-render list: the commit of its queues, the add, the remove, the destructor | `SWF_EVENT_ALWAYS_RENDER` per object that entered or left; `SWF_EVENT_CALL(hook)` |
+| loaded 3D | the load task's store of `TESObjectREFR::Load3D`'s result, on the loader thread | `SWF_EVENT_3D_LOADED` |
 
 The provider checks every site before it writes any of them: store and call-site bytes, and each vtable's RTTI name. A family whose sites another plugin has already changed is left out, and its `SWF_CAP_*` bit stays clear. Each client decides from `GetCaps()` whether it can run.
 

@@ -37,6 +37,7 @@ namespace swf::inline SWF_NAMESPACE::tables
 				.niNode = At(library, ids.niNode),
 				.nodeOverrides = At(library, ids.nodeOverrides),
 				.removeAllChildren = At(library, ids.removeAllChildren),
+				.compactChildren = At(library, ids.compactChildren),
 				.niSwitchNode = At(library, ids.niSwitchNode),
 				.niNodeEdits = At(library, ids.niNodeEdits),
 				.overrideEdits = At(library, ids.overrideEdits),
@@ -45,6 +46,7 @@ namespace swf::inline SWF_NAMESPACE::tables
 				.reference3DPosition = At(library, ids.reference3DPosition),
 				.graphAnimation = At(library, ids.graphAnimation),
 				.projectileUpdate3D = At(library, ids.projectileUpdate3D),
+				.multiBoundUpdate = At(library, ids.multiBoundUpdate),
 				.selectiveUpdateCalls = At(library, ids.selectiveUpdateCalls),
 				.selectiveUpdateBytes = ids.selectiveUpdateBytes,
 				.functions = At(library, ids.functions),
@@ -61,6 +63,10 @@ namespace swf::inline SWF_NAMESPACE::tables
 				.effectFloatController = At(library, ids.effectFloatController),
 				.effectColorController = At(library, ids.effectColorController),
 				.effectMaterial = At(library, ids.effectMaterial),
+				.alphaTestRefController = At(library, ids.alphaTestRefController),
+				.effectProperty = At(library, ids.effectProperty),
+				.loaded3DAssign = At(library, ids.loaded3DAssign),
+				.loaded3DStore = At(library, ids.loaded3DStore),
 				.scene = ids.scene,
 			};
 			for (std::size_t hook = 0; hook < SWF_HOOK_COUNT; ++hook) {
@@ -78,6 +84,8 @@ namespace swf::inline SWF_NAMESPACE::tables
 				for (std::uint32_t i = 0; i < ids.callSites[hook].count; ++i)
 					missing(ids.callSites[hook].sites[i].id, "a call site's function");
 			}
+			missing(ids.loaded3DAssign, "a hooked function");
+			missing(ids.loaded3DStore.id, "a call site's function");
 			return t;
 		}
 
@@ -97,6 +105,10 @@ namespace swf::inline SWF_NAMESPACE::tables
 				&ae_1_6_1170::SwitchStores, &ae_1_6_1170::FadeResetStores };
 			static constexpr Tables kAe17 = { "AE 1.7.104", &ae_1_7_104::Ids, &ae_1_7_104::HiddenStores, &ae_1_7_104::ShowSites,
 				&ae_1_7_104::SwitchStores, &ae_1_7_104::FadeResetStores };
+			// GOG's hook targets are AE's: the same ids, the same callers and the same call-site positions in every function SWF
+			// hooks. Only its store sites (raw offsets) are its own.
+			static constexpr Tables kGog = { "AE 1.6.1179 GOG", &ae_1_6_1170::Ids, &gog_1_6_1179::HiddenStores, &gog_1_6_1179::ShowSites,
+				&gog_1_6_1179::SwitchStores, &gog_1_6_1179::FadeResetStores };
 			static constexpr Tables kSe = { "SE 1.5.97", &se_1_5_97::Ids, &se_1_5_97::HiddenStores, &se_1_5_97::ShowSites,
 				&se_1_5_97::SwitchStores, &se_1_5_97::FadeResetStores };
 			switch (runtime) {
@@ -104,6 +116,8 @@ namespace swf::inline SWF_NAMESPACE::tables
 				return &kAe;
 			case SWF_RUNTIME_AE_1_7_104:
 				return &kAe17;
+			case SWF_RUNTIME_AE_1_6_1179_GOG:
+				return &kGog;
 			case SWF_RUNTIME_SE_1_5_97:
 				return &kSe;
 			default:

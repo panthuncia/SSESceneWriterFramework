@@ -47,6 +47,12 @@ target_link_libraries(swf_dispatch_tests PRIVATE swf_test_core_a)
 swf_internal_compile(swf_dispatch_tests VERSION 0.1.0.0 DEFINITIONS SWF_TESTING)
 add_test(NAME dispatch COMMAND swf_dispatch_tests)
 
+# The always-render list's events around its writers, nested ones included.
+add_executable(swf_always_render_tests always_render/AlwaysRenderTests.cpp)
+target_link_libraries(swf_always_render_tests PRIVATE swf_test_core_a)
+swf_internal_compile(swf_always_render_tests VERSION 0.1.0.0 DEFINITIONS SWF_TESTING)
+add_test(NAME always_render COMMAND swf_always_render_tests)
+
 # The detour families end to end: fake RTTI vtables, real detours, a synthetic call-site region.
 add_executable(swf_detour_tests detours/DetourTests.cpp)
 target_link_libraries(swf_detour_tests PRIVATE swf_test_core_a)

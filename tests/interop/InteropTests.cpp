@@ -242,6 +242,9 @@ int main()
 	targets.functions[SWF_HOOK_PROPERTIES_PROJECTED_UV] = Rva(reinterpret_cast<const void*>(&EngineProperty<4>));
 	targets.functions[SWF_HOOK_SET_EXTERNAL_EMITTANCE] = Rva(reinterpret_cast<const void*>(&EngineProperty<5>));
 	targets.functions[SWF_HOOK_SKY_SET_COLOR] = Rva(reinterpret_cast<const void*>(&EngineProperty<6>));
+	targets.functions[SWF_HOOK_SET_REFRACTION] = Rva(reinterpret_cast<const void*>(&EngineProperty<7>));
+	targets.functions[SWF_HOOK_WATER_ADD] = Rva(reinterpret_cast<const void*>(&EngineProperty<8>));
+	targets.functions[SWF_HOOK_WATER_FLOWMAP] = Rva(reinterpret_cast<const void*>(&EngineProperty<9>));
 
 	// ---- Before SWF: a Detours detour on FadeUpdate, a hand-rolled hook on FadeLodLevel, a slot
 	// swap on GetRenderPasses (as CS's own engine fixes do).
@@ -295,8 +298,8 @@ int main()
 		auto* region = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
 		CHECK(region);
 		const std::uint8_t writer[] = { 0xB0, 0x01, 0x90, 0x90, 0x90, 0x90, 0x90, 0xC3 };  // mov al, 1; nop x5; ret
-		for (int i = 0; i < 4; ++i)  // from 0x100: offset 0 is a table's "no address"; the fourth at 0x600
-			std::memcpy(region + (i < 3 ? 0x100 * (i + 1) : 0x600), writer, sizeof(writer));
+		for (const int at : { 0x100, 0x200, 0x300, 0x600, 0x800 })  // offset 0 is a table's "no address"
+			std::memcpy(region + at, writer, sizeof(writer));
 		// sub rsp, 0x28; mov rax, [rcx]; call [rax + 0x168]; add rsp, 0x28; ret
 		const std::uint8_t pass[] = { 0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0x01, 0xFF, 0x90, 0x68, 0x01, 0x00, 0x00, 0x48, 0x83, 0xC4, 0x28, 0xC3 };
 		std::memcpy(region + 0x400, pass, sizeof(pass));
@@ -307,6 +310,7 @@ int main()
 		moves.reference3DPosition = 0x200;
 		moves.graphAnimation = 0x300;
 		moves.projectileUpdate3D = 0x600;
+		moves.multiBoundUpdate = 0x800;
 		moves.selectiveUpdateCalls = { 0x407, 0x507 };
 		moves.selectiveUpdateBytes = { 0xFF, 0x90, 0x68, 0x01, 0x00, 0x00 };
 
