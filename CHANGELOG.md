@@ -42,6 +42,7 @@ First release. Supports SE 1.5.97, AE 1.6.1170, AE 1.7.104 and AE 1.6.1179 (GOG)
 - Events, PRE and POST, with scratch words for each call.
 - Filters: `SWF_FILTER_SHOW`, and `SWF_FILTER_CALL` for vetoable calls.
 - `NotifyWritten` for a plugin's own writes.
+- `SWF_FIELD_MESH`: a geometry's own mesh replaced (its `rendererData`, or that TriShape's buffers, layout or counts), reported before the old mesh is released.
 - `SWF_HOOK_FLORA_HARVEST_ALPHAS`: a flora's harvested look, where the engine changes alpha thresholds inline.
 - `SWF_HOOK_WATER_NORMALS_UPDATE`: a water material's normal textures, which the engine stores in place as they load.
 - `SWF_HOOK_WATER_ADD` and `SWF_HOOK_WATER_FLOWMAP`: a water shape's setup and a cell water's flowmap setup, where the

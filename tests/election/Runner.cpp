@@ -261,6 +261,11 @@ namespace
 		CHECK((seen.order == std::vector<int>{ 1, 3 }));
 		CHECK(seen.sequences[0] > firstSequence);
 		CHECK(api->NotifyWritten(nullptr, SWF_FIELD_TRANSFORM) == SWF_E_INVALID);
+
+		// Bits the provider does not know reach the subscribers unchanged: a plugin may report a field newer than the provider.
+		constexpr SWF_Fields newer = 1ull << 63;
+		CHECK(api->NotifyWritten(&object, SWF_FIELD_MESH | newer) == SWF_OK);
+		CHECK(seen.fields == (SWF_FIELD_MESH | newer));
 		return 0;
 	}
 }
