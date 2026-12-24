@@ -48,6 +48,7 @@ namespace
 		trace.push_back("engine renderPasses");
 		return property;
 	}
+	__declspec(noinline) bool EngineAcceptsEffectData(void*) { trace.push_back("engine acceptsEffectData"); return true; }
 	__declspec(noinline) void EngineMaterialAlpha(void*, float alpha) { trace.push_back("engine alpha " + std::to_string(static_cast<int>(alpha * 10))); }
 
 	// ---- SWF's subscriber: every call event, both phases.
@@ -168,6 +169,12 @@ namespace
 		trace.push_back("foreign renderPasses");
 		return foreignRenderPasses(property, geometry, flags, accumulator);
 	}
+	bool (*foreignAcceptsEffectData)(void*) = nullptr;
+	bool ForeignAcceptsEffectData(void* property)
+	{
+		trace.push_back("foreign acceptsEffectData");
+		return foreignAcceptsEffectData(property);
+	}
 	void (*foreignAlpha)(void*, float) = nullptr;
 	void ForeignAlpha(void* property, float alpha)
 	{
@@ -226,6 +233,7 @@ int main()
 	FakeVtable& lighting = NewVtable(".?AVBSLightingShaderProperty@@");
 	lighting.slots[0x2A] = reinterpret_cast<void*>(&EngineRenderPasses);
 	lighting.slots[0x31] = reinterpret_cast<void*>(&EngineMaterialAlpha);
+	lighting.slots[0x39] = reinterpret_cast<void*>(&EngineAcceptsEffectData);
 
 	HookTargets targets{};
 	targets.fadeNode = Ref(fadeNode);
@@ -246,19 +254,20 @@ int main()
 	targets.functions[SWF_HOOK_WATER_ADD] = Rva(reinterpret_cast<const void*>(&EngineProperty<8>));
 	targets.functions[SWF_HOOK_WATER_FLOWMAP] = Rva(reinterpret_cast<const void*>(&EngineProperty<9>));
 
-	// ---- Before SWF: a Detours detour on FadeUpdate, a hand-rolled hook on FadeLodLevel, a slot
-	// swap on GetRenderPasses (as CS's own engine fixes do).
+	// ---- Before SWF: a Detours detour on FadeUpdate, a hand-rolled hook on FadeLodLevel, slot
+	// swaps on GetRenderPasses and AcceptsEffectData (as CS's own engine fixes do).
 	foreignUpdate = &EngineUpdate;
 	ForeignDetour(reinterpret_cast<void**>(&foreignUpdate), reinterpret_cast<void*>(&ForeignUpdate));
 	foreignLodLevel = reinterpret_cast<decltype(foreignLodLevel)>(HandRolled(reinterpret_cast<void*>(&EngineLodLevel), reinterpret_cast<void*>(&ForeignLodLevel)));
 	ForeignSwap(&lighting.slots[0x2A], reinterpret_cast<void*>(&ForeignRenderPasses), reinterpret_cast<void**>(&foreignRenderPasses));
+	ForeignSwap(&lighting.slots[0x39], reinterpret_cast<void*>(&ForeignAcceptsEffectData), reinterpret_cast<void**>(&foreignAcceptsEffectData));
 
 	CHECK(detours::VerifyCalls(SWF_CAP_FADE_CALLS, image, targets));
 	CHECK(detours::InstallCalls(SWF_CAP_FADE_CALLS, image, targets));
 	CHECK(detours::VerifyCalls(SWF_CAP_PROPERTY_CALLS, image, targets));
 	CHECK(detours::InstallCalls(SWF_CAP_PROPERTY_CALLS, image, targets));
 	for (const std::uint32_t hook : { SWF_HOOK_FADE_ON_VISIBLE, SWF_HOOK_FADE_UPDATE, SWF_HOOK_FADE_LOD_LEVEL, SWF_HOOK_FADE_SET_RANGE, SWF_HOOK_FADE_SET_LOD_TYPE,
-			 SWF_HOOK_LIGHTING_GET_RENDER_PASSES, SWF_HOOK_LIGHTING_SET_MATERIAL_ALPHA })
+			 SWF_HOOK_LIGHTING_GET_RENDER_PASSES, SWF_HOOK_LIGHTING_SET_MATERIAL_ALPHA, SWF_HOOK_LIGHTING_ACCEPTS_EFFECT_DATA })
 		Subscribe(hook);
 
 	// ---- After SWF: a Detours detour on FadeSetRange, a hand-rolled hook on FadeSetLodType (over
@@ -267,6 +276,7 @@ int main()
 	ForeignDetour(reinterpret_cast<void**>(&foreignSetRange), reinterpret_cast<void*>(&ForeignSetRange));
 	foreignLodType = reinterpret_cast<decltype(foreignLodType)>(HandRolled(reinterpret_cast<void*>(&EngineSetLodType), reinterpret_cast<void*>(&ForeignLodType)));
 	ForeignSwap(&lighting.slots[0x31], reinterpret_cast<void*>(&ForeignAlpha), reinterpret_cast<void**>(&foreignAlpha));
+
 
 	int fade = 0;
 	// Hooked before SWF: SWF is outer, the foreign hook inner.
@@ -278,6 +288,9 @@ int main()
 	Call(lighting, 0x2A, static_cast<void*>(&fade), static_cast<void*>(nullptr), std::uint32_t(0), static_cast<void*>(nullptr));
 	Expect({ Hook("pre", SWF_HOOK_LIGHTING_GET_RENDER_PASSES).c_str(), "foreign renderPasses", "engine renderPasses",
 		Hook("post", SWF_HOOK_LIGHTING_GET_RENDER_PASSES).c_str() });
+	CHECK(reinterpret_cast<bool (*)(void*)>(lighting.slots[0x39])(&fade));
+	Expect({ Hook("pre", SWF_HOOK_LIGHTING_ACCEPTS_EFFECT_DATA).c_str(), "foreign acceptsEffectData", "engine acceptsEffectData",
+		Hook("post", SWF_HOOK_LIGHTING_ACCEPTS_EFFECT_DATA).c_str() });
 
 	// Hooked after SWF: the foreign hook is outer.
 	EngineSetRange(&fade, 1.0f, 9.0f);

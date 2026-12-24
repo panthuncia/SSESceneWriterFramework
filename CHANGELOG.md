@@ -124,4 +124,6 @@ Within 0.x:
 - `SWF_ABI_MINOR` 16 added `SWF_HOOK_SWITCH_CHILD_UPDATE` and its family, `SWF_CAP_SWITCH_CHILD_CALLS`: a detour of
   `NiSwitchNode::OnVisible` that fires only when the selected child is not current, around that write, made by SWF; and
   `SWF_WRITE_SWITCH_CHILD_CURRENT`, which needs the family.
+- `SWF_ABI_MINOR` 18 added `SWF_HOOK_LIGHTING_ACCEPTS_EFFECT_DATA` (property calls): the question a plugin asks before it stores
+  effect data on a Lighting property inline, as CommonLib's `NiAVObject::TintScenegraph` does.
 - A client asks for the minor it was built with, so it connects only to a provider at least that new.

@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 17 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES; 10: SWF_HOOK_CELL_PLACE_3D, SWF_CAP_CELL_PLACEMENT_CALLS; 11: SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_*, SWF_CAP_ALWAYS_RENDER; 12: SWF_HOOK_WATER_ADD, SWF_HOOK_WATER_FLOWMAP; 13: SWF_EVENT_3D_LOADED, SWF_CAP_LOADED_3D, SWF_HOOK_DISMEMBER_SHOW_ALL; 14: SWF_EVENT_CHILD_DETACHED; 15: SWF_EVENT_CHILDREN_COMPACTED, SWF_EVENT_MULTIBOUND_MOVED; 16: SWF_HOOK_SWITCH_CHILD_UPDATE, SWF_CAP_SWITCH_CHILD_CALLS, SWF_WRITE_SWITCH_CHILD_CURRENT; 17: SWF_FIELD_MESH */
+#define SWF_ABI_MINOR 18 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES; 10: SWF_HOOK_CELL_PLACE_3D, SWF_CAP_CELL_PLACEMENT_CALLS; 11: SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_*, SWF_CAP_ALWAYS_RENDER; 12: SWF_HOOK_WATER_ADD, SWF_HOOK_WATER_FLOWMAP; 13: SWF_EVENT_3D_LOADED, SWF_CAP_LOADED_3D, SWF_HOOK_DISMEMBER_SHOW_ALL; 14: SWF_EVENT_CHILD_DETACHED; 15: SWF_EVENT_CHILDREN_COMPACTED, SWF_EVENT_MULTIBOUND_MOVED; 16: SWF_HOOK_SWITCH_CHILD_UPDATE, SWF_CAP_SWITCH_CHILD_CALLS, SWF_WRITE_SWITCH_CHILD_CURRENT; 17: SWF_FIELD_MESH; 18: SWF_HOOK_LIGHTING_ACCEPTS_EFFECT_DATA */
 
 /* Frozen: name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
@@ -128,7 +128,8 @@ typedef uint64_t SWF_Fields;
 
 /* What NotifyWritten's object is for each field:
  *   SWF_FIELD_MATERIAL      a BSShaderProperty* (its material's values, textures or per-object values such as its emissive
- *                           colour, written in place), a BSGeometry* (its shader property's), or the BSShaderMaterial* itself
+ *                           colour or its effect data, written in place), a BSGeometry* (its shader property's), or the
+ *                           BSShaderMaterial* itself
  *   SWF_FIELD_SHADER_FLAGS  a BSShaderProperty*, or a BSGeometry* (its shader property's)
  *   SWF_FIELD_PROPERTIES    a BSGeometry* whose shader or alpha property was replaced (prefer Write(SWF_WRITE_*_PROPERTY)),
  *                           or whose alpha property's threshold was stored in place (report every geometry sharing it)
@@ -504,7 +505,13 @@ typedef struct SWF_CallEvent
                                          * 0x2C) with the switch's update time. Only when the child is not current: a
                                          * selection made since its last update. On the thread culling the switch, before its
                                          * cull of the child. Also fired by SWF_WRITE_SWITCH_CHILD_CURRENT (abiMinor >= 16) */
-#define SWF_HOOK_COUNT 83
+/* SWF_CAP_PROPERTY_CALLS */
+#define SWF_HOOK_LIGHTING_ACCEPTS_EFFECT_DATA 83 /* BSLightingShaderProperty slot 0x39 (property) -> bool: whether the property
+                                                  * may take effect data. The engine's attach walk and CommonLib's
+                                                  * NiAVObject::TintScenegraph ask it right before they store the data (+0x68).
+                                                  * A plugin's store is inlined, and nothing else tells of it: the data is
+                                                  * there once the asking thread has gone on (abiMinor >= 18) */
+#define SWF_HOOK_COUNT 84
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they

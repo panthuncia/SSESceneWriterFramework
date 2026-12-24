@@ -63,6 +63,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 		using PropertySetMaterial = Hook<SWF_HOOK_PROPERTY_SET_MATERIAL, void(void*, void*, bool)>;
 		using LightingSetMaterialAlpha = Hook<SWF_HOOK_LIGHTING_SET_MATERIAL_ALPHA, void(void*, float)>;
 		using LightingGetRenderPasses = Hook<SWF_HOOK_LIGHTING_GET_RENDER_PASSES, void*(void*, void*, std::uint32_t, void*)>;
+		using LightingAcceptsEffectData = Hook<SWF_HOOK_LIGHTING_ACCEPTS_EFFECT_DATA, bool(void*)>;
 		using PropertiesSetFlag = Hook<SWF_HOOK_PROPERTIES_SET_FLAG, std::uint64_t(void*, std::uint32_t, bool, bool)>;
 		using PropertiesSetFadeNode = Hook<SWF_HOOK_PROPERTIES_SET_FADE_NODE, void(void*, void*)>;
 		using PropertiesProjectedUV = Hook<SWF_HOOK_PROPERTIES_PROJECTED_UV, std::uint64_t(void*, void*)>;
@@ -295,6 +296,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 				DetourAt<WaterFlowmap>(plan, hooking::At(image, targets.functions[SWF_HOOK_WATER_FLOWMAP]));
 				SwapSlot<LightingSetMaterialAlpha>(plan, image, targets.lightingProperty, 0x31);
 				SwapSlot<LightingGetRenderPasses>(plan, image, targets.lightingProperty, 0x2A);
+				SwapSlot<LightingAcceptsEffectData>(plan, image, targets.lightingProperty, 0x39);
 				return true;
 			case SWF_CAP_GEOMETRY_CALLS:
 				DetourAt<GeometryAttachAlpha>(plan, hooking::At(image, targets.functions[SWF_HOOK_GEOMETRY_ATTACH_ALPHA]));
@@ -476,7 +478,8 @@ namespace swf::inline SWF_NAMESPACE::detours
 			hook == SWF_HOOK_DISMEMBER_SHOW_ALL ||
 			(hook >= SWF_HOOK_ADD_LIGHT && hook <= SWF_HOOK_CELL_LIGHT_COLORS))
 			return SWF_CAP_NODE_CALLS;
-		if ((hook >= SWF_HOOK_PROPERTY_SET_FLAGS && hook <= SWF_HOOK_SKY_SET_COLOR) || hook == SWF_HOOK_SET_REFRACTION || hook == SWF_HOOK_WATER_ADD || hook == SWF_HOOK_WATER_FLOWMAP)
+		if ((hook >= SWF_HOOK_PROPERTY_SET_FLAGS && hook <= SWF_HOOK_SKY_SET_COLOR) || hook == SWF_HOOK_SET_REFRACTION || hook == SWF_HOOK_WATER_ADD || hook == SWF_HOOK_WATER_FLOWMAP ||
+			hook == SWF_HOOK_LIGHTING_ACCEPTS_EFFECT_DATA)
 			return SWF_CAP_PROPERTY_CALLS;
 		if ((hook >= SWF_HOOK_GEOMETRY_ATTACH_ALPHA && hook <= SWF_HOOK_LAND_BLEND_PARAMS) || hook == SWF_HOOK_FLORA_HARVEST_ALPHAS)
 			return SWF_CAP_GEOMETRY_CALLS;

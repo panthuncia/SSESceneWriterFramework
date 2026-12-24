@@ -55,7 +55,7 @@ namespace swf::inline SWF_NAMESPACE
 		std::uint32_t fadeOnVisible;         // that implementation (0: read from the slot)
 		std::uint32_t switchOnVisible;       // SWF_HOOK_SWITCH_CHILD_UPDATE: niSwitchNode slot 0x34's implementation
 		std::uint32_t switchSetRevision;     // the child revisions' SetAt(revisions, index, const uint32* revision)
-		hooking::Vtable lightingProperty;    // slots 0x2A, 0x31
+		hooking::Vtable lightingProperty;    // slots 0x2A, 0x31, 0x39
 		hooking::Vtable floatController;     // slot 0x27
 		hooking::Vtable colorController;     // slot 0x27
 		std::array<hooking::Vtable, 14> lightingMaterials;  // slots 0x02, 0x08-0x0A
