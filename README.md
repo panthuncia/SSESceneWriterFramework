@@ -156,6 +156,16 @@ does, so subscribers see your write as they see the engine's. A plugin that cull
 SWF makes OnVisible's write and fires `SWF_HOOK_SWITCH_CHILD_UPDATE` around it as for the engine's. For any other direct write, by storing to the object or through
 CommonLib's inline setters, call `NotifyWritten(object, SWF_FIELD_*)`. Every subscriber to `SWF_EVENT_WRITTEN` then hears of it.
 
+Report after the stores and before releasing what they replaced. A subscriber may know a mesh by its address, and a new shape can
+take that address as soon as the old mesh is freed. A plugin that swaps a shape's mesh:
+
+```c
+geometry->rendererData = newData;   /* with its vertexDesc and the shape's counts */
+if (api)
+	api->NotifyWritten(geometry, SWF_FIELD_MESH);
+ReleaseRendererData(oldData);
+```
+
 **Hides within a frame.** Some engine code hides a node and shows it again within one frame, around the views it should not
 appear in. `Main::Draw` hides the first-person skeleton for the main camera's cull and the sun's casters, and shows it again
 for the first-person draw. `TESWaterReflections::Update` hides the water shapes and the player's 3D around its reflection faces.
