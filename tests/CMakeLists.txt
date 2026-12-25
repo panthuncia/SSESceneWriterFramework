@@ -75,3 +75,12 @@ target_link_libraries(swf_table_check PRIVATE swf_test_core_a)
 swf_internal_compile(swf_table_check VERSION 0.1.0.0 DEFINITIONS SWF_TESTING)
 target_link_options(swf_table_check PRIVATE /DYNAMICBASE /BASE:0x7FF600000000)
 set_target_properties(swf_table_check PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${SWF_TEST_BIN}")
+
+# The standalone plugin's version data under SKSE's rules, for each supported game version.
+if(TARGET SceneWriterFramework)
+	add_executable(swf_plugin_tests plugin/PluginTests.cpp)
+	target_compile_features(swf_plugin_tests PRIVATE cxx_std_20)
+	target_compile_definitions(swf_plugin_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+	add_dependencies(swf_plugin_tests SceneWriterFramework)
+	add_test(NAME plugin_versions COMMAND swf_plugin_tests $<TARGET_FILE:SceneWriterFramework>)
+endif()

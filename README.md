@@ -37,6 +37,9 @@ program-wide scan of that version's executable, since a store's table must list 
 it does. The GOG build is 1.6.1170's code at other addresses: it uses AE's ids and call sites, and its store tables are
 1.6.1170's moved site by site and checked against a scan of the GOG executable (`src/tables/Gog_1_6_1179.cpp`).
 
+SKSE loads the standalone plugin on SE 1.5.97 and on every AE version. On a version without tables SWF hooks nothing, writes that to
+its log, and `SWF_Connect` returns null.
+
 ## Hook families
 
 | Family | Engine sites | Event / filter |
@@ -213,7 +216,7 @@ PinHost=CommunityShaders.dll   ; try this host's copy first
 PinVersion=0.1.0               ; or a specific version (major.minor.patch[.build])
 ```
 
-The log is `Documents/My Games/Skyrim Special Edition/SKSE/SceneWriterFramework.log`. Every line names the host DLL and SWF version that wrote it.
+The log is `Documents/My Games/Skyrim Special Edition/SKSE/SceneWriterFramework.log` (`Skyrim Special Edition GOG` for the GOG build). Every line names the host DLL and SWF version that wrote it.
 
 ## Building and testing
 
@@ -243,10 +246,12 @@ An interop test hooks SWF's targets the way other plugins do, both before and af
 
 A separate store test runs the stubs themselves. It builds a synthetic image from real table entries, patches it the same way the game would be patched, and executes the patched stores. It checks the stored values, the events, the show veto and site resolution.
 
+A plugin test applies SKSE's version rules to the standalone DLL for each supported game version.
+
 Two tools check a game version's tables against its executable (an unpacked copy: Steam's DRM stub hides the code), without
 launching the game:
 
-- `swf_table_check <exe> <se|ae|ae17> <version*-*.bin>` runs every family's verify pass, its targets resolved through that
+- `swf_table_check <exe> <se|ae|ae17|gog> <version*-*.bin>` runs every family's verify pass, its targets resolved through that
   version's Address Library database.
 - `tools/store_scan.py <exe>` (Python, `pip install capstone`) lists every hidden store, and every fade reset's store-then-bit-14
   site, as table entries. It finds every entry of the SE and AE tables; the AE 1.7.104 tables came from it.

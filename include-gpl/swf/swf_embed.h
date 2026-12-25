@@ -22,7 +22,7 @@ extern "C" {
 #define SWF_LOG_ERROR 3
 
 /// Receives this copy's log lines. Without a sink, SWF appends to
-/// Documents/My Games/Skyrim Special Edition/SKSE/SceneWriterFramework.log.
+/// Documents/My Games/Skyrim Special Edition/SKSE/SceneWriterFramework.log ("Skyrim Special Edition GOG" for the GOG build).
 typedef void (*SWF_LogSink)(int32_t level, const char* message);
 
 /// Routes this copy's log output to `sink` (null restores the default file).

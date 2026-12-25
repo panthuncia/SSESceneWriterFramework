@@ -1,5 +1,7 @@
 #include "core/Log.h"
 
+#include "core/Election.h"
+
 #include <Windows.h>
 #include <ShlObj.h>
 
@@ -19,6 +21,13 @@ namespace swf::inline SWF_NAMESPACE::log
 		std::atomic<SWF_LogSink> sink{ nullptr };
 		std::mutex fileMutex;
 
+		// The game's folder under My Games, where SKSE writes its logs too. Only the Steam build ships steam_api64.dll.
+		const wchar_t* GameFolder()
+		{
+			const std::wstring steam = election::detail::ExeDirectory() + L"steam_api64.dll";
+			return GetFileAttributesW(steam.c_str()) == INVALID_FILE_ATTRIBUTES ? L"Skyrim Special Edition GOG" : L"Skyrim Special Edition";
+		}
+
 		std::filesystem::path DefaultPath()
 		{
 			if (wchar_t buffer[MAX_PATH]; GetEnvironmentVariableW(L"SWF_LOG_PATH", buffer, MAX_PATH))
@@ -28,7 +37,7 @@ namespace swf::inline SWF_NAMESPACE::log
 				return {};
 			std::filesystem::path path(documents);
 			CoTaskMemFree(documents);
-			return path / L"My Games" / L"Skyrim Special Edition" / L"SKSE" / L"SceneWriterFramework.log";
+			return path / L"My Games" / GameFolder() / L"SKSE" / L"SceneWriterFramework.log";
 		}
 
 		// Truncates a log left by an earlier process, so copies in this process share one file.

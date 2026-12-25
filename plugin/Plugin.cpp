@@ -89,9 +89,12 @@ extern "C" __declspec(dllexport) constinit SKSEPluginVersionData SKSEPlugin_Vers
 	"SceneWriterFramework",
 	"Panthuncia",
 	"",
-	1,  // kVersionIndependentEx_NoStructUse
-	0,
-	{ MakeExeVersion(1, 6, 1170), 0 },
+	1 << 0,  // kVersionIndependentEx_NoStructUse
+	// kVersionIndependent_Signatures: SKSE loads the plugin on every AE version, and the election refuses a game version without
+	// tables. Every site's bytes are checked before it is patched. The Address Library flag would make SKSE refuse the plugin
+	// without that library, which the store families do not need.
+	1 << 1,
+	{},
 	0,
 };
 
