@@ -84,3 +84,9 @@ if(TARGET SceneWriterFramework)
 	add_dependencies(swf_plugin_tests SceneWriterFramework)
 	add_test(NAME plugin_versions COMMAND swf_plugin_tests $<TARGET_FILE:SceneWriterFramework>)
 endif()
+
+# An SKSE plugin that checks the elected provider in the game and logs PASS or FAIL (SWFGameClient.log). It uses the interface only.
+add_library(swf_game_client SHARED game/GameClient.cpp)
+target_link_libraries(swf_game_client PRIVATE swf_interface)
+target_compile_definitions(swf_game_client PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+set_target_properties(swf_game_client PROPERTIES OUTPUT_NAME SWFGameClient RUNTIME_OUTPUT_DIRECTORY "${SWF_TEST_BIN}")

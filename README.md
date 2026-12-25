@@ -248,6 +248,10 @@ A separate store test runs the stubs themselves. It builds a synthetic image fro
 
 A plugin test applies SKSE's version rules to the standalone DLL for each supported game version.
 
+`swf_game_client` (`tests/game`) is an SKSE plugin for a check in the game, on any supported version, with or without other plugins
+that embed SWF. It connects, subscribes to every event, writes through SWF, and ends `SWFGameClient.log` with one `PASS` or `FAIL` line
+once a world has loaded.
+
 Two tools check a game version's tables against its executable (an unpacked copy: Steam's DRM stub hides the code), without
 launching the game:
 
