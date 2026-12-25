@@ -38,7 +38,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 2
-#define SWF_ABI_MINOR 0
+#define SWF_ABI_MINOR 1
 
 /* Frozen for every ABI major: the name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate"
@@ -269,6 +269,7 @@ typedef struct SWF_NodeEvent
 #define SWF_MOVE_GRAPH_ANIMATION 2        /* FUN_1402f75a0: a reference's graph animation */
 #define SWF_MOVE_SELECTIVE_UPDATE 3       /* the cells' update passes: UpdateSelectedDownwardPass */
 #define SWF_MOVE_PROJECTILE_3D 4          /* Projectile::Update3D (slot 0xAD): a projectile's world update, every frame */
+#define SWF_MOVE_ANIMATION_START 5         /* TESObjectREFR::InitNonNPCAnimation (slot 0x76): started or placed a model of the reference (2.1) */
 
 /* What SWF_MovedEvent::key points to. */
 #define SWF_MOVED_KEY_REFERENCE 0 /* TESObjectREFR* */

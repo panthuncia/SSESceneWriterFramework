@@ -16,7 +16,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 {
 	namespace
 	{
-		constexpr std::size_t kUserData = 0xF8;                     // NiAVObject::userData (SE/AE): its TESObjectREFR*
+		constexpr std::size_t kUserData = 0xF8;                    // NiAVObject::userData (SE/AE): its TESObjectREFR*
 		constexpr std::size_t kUpdateSelectedDownwardPass = 0x2D;  // NiAVObject's slot
 
 		void Moved(const void* key, std::uint32_t writer, std::uint32_t keyKind = SWF_MOVED_KEY_REFERENCE)
@@ -52,6 +52,17 @@ namespace swf::inline SWF_NAMESPACE::detours
 		{
 			graphAnimation(reference);
 			Moved(reference, SWF_MOVE_GRAPH_ANIMATION);
+		}
+
+		// TESObjectREFR::InitNonNPCAnimation (no class overrides it): it starts the controllers of a model of the reference, or without a
+		// controller manager updates the model's worlds straight through NiAVObject's slot 0x2C, which no other hook sees. Load3D calls it on
+		// 3D that is not attached yet; plugins call it on models they attached.
+		bool (*animationStart)(void*, void*) = nullptr;
+		bool AnimationStart(void* reference, void* model)
+		{
+			const bool result = animationStart(reference, model);
+			Moved(reference, SWF_MOVE_ANIMATION_START);
+			return result;
 		}
 
 		// Every projectile's world update, each frame (Projectile::Update3D: its 3D's NiAVObject::Update, after UpdateImpl placed it).
@@ -142,12 +153,14 @@ namespace swf::inline SWF_NAMESPACE::detours
 			animationGraphPlace = reinterpret_cast<decltype(animationGraphPlace)>(hooking::At(image, targets.animationGraphPlace));
 			reference3DPosition = reinterpret_cast<decltype(reference3DPosition)>(hooking::At(image, targets.reference3DPosition));
 			graphAnimation = reinterpret_cast<decltype(graphAnimation)>(hooking::At(image, targets.graphAnimation));
+			animationStart = reinterpret_cast<decltype(animationStart)>(hooking::At(image, targets.animationStart));
 			projectileUpdate3D = reinterpret_cast<decltype(projectileUpdate3D)>(hooking::At(image, targets.projectileUpdate3D));
 			multiBoundUpdate = reinterpret_cast<decltype(multiBoundUpdate)>(hooking::At(image, targets.multiBoundUpdate));
 			return {
 				{ reinterpret_cast<void**>(&animationGraphPlace), reinterpret_cast<void*>(&AnimationGraphPlace) },
 				{ reinterpret_cast<void**>(&reference3DPosition), reinterpret_cast<void*>(&Reference3DPosition) },
 				{ reinterpret_cast<void**>(&graphAnimation), reinterpret_cast<void*>(&GraphAnimation) },
+				{ reinterpret_cast<void**>(&animationStart), reinterpret_cast<void*>(&AnimationStart) },
 				{ reinterpret_cast<void**>(&projectileUpdate3D), reinterpret_cast<void*>(&ProjectileUpdate3D) },
 				{ reinterpret_cast<void**>(&multiBoundUpdate), reinterpret_cast<void*>(&MultiBoundUpdate) },
 			};
@@ -161,7 +174,8 @@ namespace swf::inline SWF_NAMESPACE::detours
 			if (!SiteOriginal(image, targets, site, original))
 				return false;
 		}
-		for (const std::uint32_t offset : { targets.animationGraphPlace, targets.reference3DPosition, targets.graphAnimation, targets.projectileUpdate3D, targets.multiBoundUpdate })
+		for (const std::uint32_t offset : { targets.animationGraphPlace, targets.reference3DPosition, targets.graphAnimation, targets.animationStart, targets.projectileUpdate3D,
+				 targets.multiBoundUpdate })
 			if (!hooking::InImage(image, hooking::At(image, offset)))
 				return false;
 		return true;
@@ -187,7 +201,7 @@ namespace swf::inline SWF_NAMESPACE::detours
 		if (!hooking::AttachAll(MoveDetours(image, targets), "moves"))
 			return false;
 		pending.Commit();
-		log::Info("moves: 5 writers detoured, {} update passes patched", targets.selectiveUpdateCalls.size());
+		log::Info("moves: 6 writers detoured, {} update passes patched", targets.selectiveUpdateCalls.size());
 		return true;
 	}
 }

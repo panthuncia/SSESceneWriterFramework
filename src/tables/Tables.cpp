@@ -45,6 +45,7 @@ namespace swf::inline SWF_NAMESPACE::tables
 				.animationGraphPlace = At(library, ids.animationGraphPlace),
 				.reference3DPosition = At(library, ids.reference3DPosition),
 				.graphAnimation = At(library, ids.graphAnimation),
+				.animationStart = At(library, ids.animationStart),
 				.projectileUpdate3D = At(library, ids.projectileUpdate3D),
 				.multiBoundUpdate = At(library, ids.multiBoundUpdate),
 				.selectiveUpdateCalls = At(library, ids.selectiveUpdateCalls),

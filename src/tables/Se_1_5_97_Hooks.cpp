@@ -115,6 +115,7 @@ namespace swf::inline SWF_NAMESPACE::tables::se_1_5_97
 			.animationGraphPlace = 36373,  // FUN_1405d9ac0 (builds the placement functor AE inlines)
 			.reference3DPosition = 19115,  // TESObjectREFR::Update3DPosition (slot 0x3F)
 			.graphAnimation = 19726,       // FUN_1402a3e60
+			.animationStart = 19330,       // TESObjectREFR::InitNonNPCAnimation (slot 0x76)
 			.projectileUpdate3D = 42946,   // Projectile::Update3D (slot 0xAD; ArrowProjectile's tail-jumps into it)
 			.multiBoundUpdate = 74932,     // BSMultiBoundNode::UpdateWorldBound (slot 0x2F)
 			.selectiveUpdateCalls = { { { 18463, 0x11f }, { 18458, 0xf5 } } },  // FUN_140261090 (animated reference), FUN_1402609d0 (dynamic node)

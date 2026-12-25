@@ -449,14 +449,14 @@ int main()
 		CHECK(compacted.size() == 1 && compacted[0].first == parent.Self() && compacted[0].second == &first && parent.children[1] == &second);
 	}
 
-	// ---- Moves: five detoured writers and a patched `call [rax + 0x168]`, in a synthetic region
+	// ---- Moves: six detoured writers and a patched `call [rax + 0x168]`, in a synthetic region
 	// inside an image that also covers this executable (the writers are its functions).
 	{
 		auto* region = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
 		CHECK(region);
-		// writer stubs: `mov al, 1; nop x5; ret` (offset 0 is a table's "no address", so they start at 0x100; the fourth at 0x600)
-		for (int i = 0; i < 4; ++i) {
-			std::uint8_t* at = region + (i < 3 ? 0x100 * (i + 1) : 0x600);
+		// writer stubs: `mov al, 1; nop x5; ret` (offset 0 is a table's "no address", so they start at 0x100; the last two at 0x600 and 0x800)
+		for (const int offset : { 0x100, 0x200, 0x300, 0x600, 0x800 }) {
+			std::uint8_t* at = region + offset;
 			const std::uint8_t body[] = { 0xB0, 0x01, 0x90, 0x90, 0x90, 0x90, 0x90, 0xC3 };
 			std::memcpy(at, body, sizeof(body));
 		}
@@ -473,6 +473,7 @@ int main()
 		moves.animationGraphPlace = 0x100;
 		moves.reference3DPosition = 0x200;
 		moves.graphAnimation = 0x300;
+		moves.animationStart = 0x800;
 		moves.projectileUpdate3D = 0x600;
 		moves.selectiveUpdateCalls = { 0x407, 0x507 };
 		moves.selectiveUpdateBytes = { 0xFF, 0x90, 0x68, 0x01, 0x00, 0x00 };
@@ -520,6 +521,12 @@ int main()
 		reinterpret_cast<void (*)(void*)>(region + 0x600)(&reference);
 		CHECK(movedEvents.size() == 7 && movedEvents[6].writer == SWF_MOVE_PROJECTILE_3D && movedEvents[6].key == &reference &&
 			  movedEvents[6].keyKind == SWF_MOVED_KEY_REFERENCE);
+
+		// An animation start on a model: the reference is the key, whatever the model, and the engine's result is kept.
+		int model = 0;
+		CHECK(reinterpret_cast<bool (*)(void*, void*)>(region + 0x800)(&reference, &model));
+		CHECK(movedEvents.size() == 8 && movedEvents[7].writer == SWF_MOVE_ANIMATION_START && movedEvents[7].key == &reference &&
+			  movedEvents[7].keyKind == SWF_MOVED_KEY_REFERENCE);
 	}
 
 	// ---- Fade calls: a detoured slot implementation and four functions.

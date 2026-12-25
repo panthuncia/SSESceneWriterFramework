@@ -44,6 +44,7 @@ namespace swf::inline SWF_NAMESPACE
 		std::uint32_t animationGraphPlace;
 		std::uint32_t reference3DPosition;
 		std::uint32_t graphAnimation;
+		std::uint32_t animationStart;
 		std::uint32_t projectileUpdate3D;
 		std::uint32_t multiBoundUpdate;
 		std::array<std::uint32_t, 2> selectiveUpdateCalls;  // `call [rax + 0x168]` in the cells' update passes
@@ -113,6 +114,7 @@ namespace swf::inline SWF_NAMESPACE
 		std::uint64_t animationGraphPlace;
 		std::uint64_t reference3DPosition;
 		std::uint64_t graphAnimation;
+		std::uint64_t animationStart;
 		std::uint64_t projectileUpdate3D;
 		std::uint64_t multiBoundUpdate;
 		std::array<SiteId, 2> selectiveUpdateCalls;

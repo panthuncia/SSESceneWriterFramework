@@ -3,6 +3,13 @@
 Every change of the ABI raises the version, and every incompatible one raises the ABI's major. Before 1.0.0 a newer copy need not serve the
 older majors.
 
+## 0.2.1 (unreleased)
+
+ABI 2.1.
+
+- `SWF_MOVE_ANIMATION_START`: `SWF_EVENT_MOVED` after `TESObjectREFR::InitNonNPCAnimation`. That function writes the worlds of a model that
+  a plugin attached to a reference, which no event told before.
+
 ## 0.2.0 (unreleased)
 
 ABI 2.0. It does not serve ABI 1, which 0.1.0 had: update plugins built for it.
