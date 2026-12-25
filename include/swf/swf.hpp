@@ -189,7 +189,7 @@ namespace swf
 			api(api) {}
 
 		/// Connects to the provider (SWF_Connect): at kPostPostLoad or later. Empty if there is none
-		/// or it is older than `abiMinor`.
+		/// or it does not serve this header's ABI at `abiMinor` (SWF_ConnectOrWhy says which).
 		static Api Connect(uint32_t abiMinor = SWF_ABI_MINOR) { return Api(SWF_Connect(abiMinor)); }
 
 		explicit operator bool() const { return api != nullptr; }
@@ -270,13 +270,8 @@ namespace swf
 		/// Reports a direct write SWF could not observe (SWF_EVENT_WRITTEN).
 		SWF_Result NotifyWritten(void* object, SWF_Fields fields) const { return api ? api->NotifyWritten(object, fields) : SWF_E_NOT_READY; }
 
-		/// Writes through SWF (SWF_WRITE_*), around SWF_EVENT_SCENE_WRITE. abiMinor >= 2.
-		SWF_Result Write(uint32_t kind, void* object, uint64_t value) const
-		{
-			if (!api)
-				return SWF_E_NOT_READY;
-			return api->abiMinor >= 2 ? api->Write(kind, object, value) : SWF_E_UNSUPPORTED;
-		}
+		/// Writes through SWF (SWF_WRITE_*), around SWF_EVENT_SCENE_WRITE.
+		SWF_Result Write(uint32_t kind, void* object, uint64_t value) const { return api ? api->Write(kind, object, value) : SWF_E_NOT_READY; }
 		/// An NiAVObject's hidden bit.
 		SWF_Result SetHidden(void* object, bool hidden) const { return Write(SWF_WRITE_HIDDEN, object, hidden ? 1 : 0); }
 		/// A BSGeometry's shader property (null clears it).
@@ -285,13 +280,8 @@ namespace swf
 		SWF_Result SetAlphaProperty(void* geometry, void* property) const { return Write(SWF_WRITE_ALPHA_PROPERTY, geometry, reinterpret_cast<uintptr_t>(property)); }
 		/// An NiAlphaProperty's flags.
 		SWF_Result SetAlphaFlags(void* property, uint16_t flags) const { return Write(SWF_WRITE_ALPHA_FLAGS, property, flags); }
-		/// An NiSwitchNode's selected child brought up to date, as NiSwitchNode::OnVisible does. abiMinor >= 16.
-		SWF_Result UpdateSwitchChild(void* switchNode) const
-		{
-			if (api && api->abiMinor < 16)
-				return SWF_E_UNSUPPORTED;
-			return Write(SWF_WRITE_SWITCH_CHILD_CURRENT, switchNode, 0);
-		}
+		/// An NiSwitchNode's selected child brought up to date, as NiSwitchNode::OnVisible does.
+		SWF_Result UpdateSwitchChild(void* switchNode) const { return Write(SWF_WRITE_SWITCH_CHILD_CURRENT, switchNode, 0); }
 
 		uint32_t SiteCount(uint32_t eventId) const { return api ? api->SiteCount(eventId) : 0; }
 
@@ -305,16 +295,16 @@ namespace swf
 		}
 
 		/// Re-reads SWF's patches; fn(const SWF_IntegrityEntry&) runs for each one rewritten since, before
-		/// this returns. Returns their count. abiMinor >= 1.
+		/// this returns. Returns their count.
 		template <class Fn>
 		uint32_t CheckIntegrity(Fn&& fn) const
 		{
-			if (!api || api->abiMinor < 1)
+			if (!api)
 				return 0;
 			return api->CheckIntegrity([](const SWF_IntegrityEntry* entry, void* user) { (*static_cast<std::remove_reference_t<Fn>*>(user))(*entry); },
 				const_cast<void*>(static_cast<const void*>(std::addressof(fn))));
 		}
-		uint32_t CheckIntegrity() const { return api && api->abiMinor >= 1 ? api->CheckIntegrity(nullptr, nullptr) : 0; }
+		uint32_t CheckIntegrity() const { return api ? api->CheckIntegrity(nullptr, nullptr) : 0; }
 
 	private:
 		const SWF_Api* api = nullptr;

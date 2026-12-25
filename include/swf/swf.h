@@ -8,13 +8,21 @@
  * embedded in another mod) is a candidate. At SKSE kPostLoad the copies elect one
  * provider, which hooks the engine's scene writers and serves this API to everyone.
  *
- * ABI rules (enforced by tests/abi_layout.cpp):
- *  - Within an ABI major, structs and the SWF_Api table only grow at the end.
- *  - Every struct begins with a uint32_t size; readers use only fields inside it.
- *  - Event, filter, capability and field ids are append-only; unknown ids are ignored.
- *  - Nothing here uses C++ types, CRT ownership or exceptions across the boundary.
- *
- * Until SWF 1.0.0 is tagged the ABI is pre-release and may still change.
+ * ABI rules (enforced by tests/abi_layout.cpp and the election tests):
+ *  - Within an ABI major, structs and tables only grow at the end. EVERY INCOMPATIBLE CHANGE RAISES SWF_ABI_MAJOR, also before SWF 1.0.0.
+ *  - Every change of the ABI also raises the implementation version (cmake/SWFVersion.cmake), which the election compares.
+ *  - Every struct begins with a uint32_t size, set by whoever makes the struct; readers use only fields inside it.
+ *  - Event, filter, hook, capability, field and result ids are append-only.
+ *  - No C++ type, exception or allocation crosses the boundary.
+ *  - Strings are UTF-8. Those handed out live as long as the process, except in the structs a callback gets (CheckIntegrity): these are
+ *    valid during the callback only.
+ *  - All majors share one election, since two providers would hook the engine twice. So a provider serves its own major and the older
+ *    ones back to SWF_CandidateInfo::abiOldestMajor, all on the same hooks. From SWF 1.0.0 on that is every major since the one of
+ *    1.0.0. The majors before it are pre-release: a later copy need not serve them.
+ *  - A client whose major the provider does not serve, or whose minor is newer than the provider's, gets no table and never a wrong one:
+ *    GetApi returns null, SWF_ConnectOrWhy says SWF_E_UNSUPPORTED, and the provider's log names both versions.
+ *  - A DLL that subscribed or added a filter must stay loaded for the life of the process: a dispatch already running may still call it
+ *    after Unsubscribe.
  *
  * This header and the others in this directory are SWF's interface headers. A plugin that uses SWF only
  * through them is not bound by the GPL that covers the rest of SWF (EXCEPTIONS.md, "Interface Exception").
@@ -29,11 +37,11 @@
 extern "C" {
 #endif
 
-#define SWF_ABI_MAJOR 1
-#define SWF_ABI_MINOR 18 /* 1: CheckIntegrity; 2: Write; 3: SWF_MovedEvent::keyKind; 4: SWF_ChildEvent::flags; 5: SWF_HOOK_WATER_NORMALS_UPDATE; 6: SWF_HOOK_REFERENCE_ENABLE to SWF_HOOK_EFFECT_DATA_SET; 7: SWF_HOOK_ANIMATED_CELL_OBJECTS to SWF_HOOK_UPDATE_CELL_NODE; 8: SWF_HOOK_ADD_LIGHT to SWF_HOOK_CELL_LIGHT_COLORS; 9: SWF_HOOK_EFFECT_GET_RENDER_PASSES; 10: SWF_HOOK_CELL_PLACE_3D, SWF_CAP_CELL_PLACEMENT_CALLS; 11: SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_*, SWF_CAP_ALWAYS_RENDER; 12: SWF_HOOK_WATER_ADD, SWF_HOOK_WATER_FLOWMAP; 13: SWF_EVENT_3D_LOADED, SWF_CAP_LOADED_3D, SWF_HOOK_DISMEMBER_SHOW_ALL; 14: SWF_EVENT_CHILD_DETACHED; 15: SWF_EVENT_CHILDREN_COMPACTED, SWF_EVENT_MULTIBOUND_MOVED; 16: SWF_HOOK_SWITCH_CHILD_UPDATE, SWF_CAP_SWITCH_CHILD_CALLS, SWF_WRITE_SWITCH_CHILD_CURRENT; 17: SWF_FIELD_MESH; 18: SWF_HOOK_LIGHTING_ACCEPTS_EFFECT_DATA */
+#define SWF_ABI_MAJOR 2
+#define SWF_ABI_MINOR 0
 
-/* Frozen: name of the export every candidate provides. */
-#define SWF_CANDIDATE_EXPORT "SWF_Candidate_v1"
+/* Frozen for every ABI major: the name of the export every candidate provides. */
+#define SWF_CANDIDATE_EXPORT "SWF_Candidate"
 
 /* Packed implementation version: major.minor.patch.build, 16 bits each. */
 #define SWF_MAKE_VERSION(major, minor, patch, build) \
@@ -41,9 +49,9 @@ extern "C" {
 
 typedef int32_t SWF_Result;
 #define SWF_OK 0
-#define SWF_E_NOT_READY 1   /* no provider elected yet */
+#define SWF_E_NOT_READY 1   /* no provider */
 #define SWF_E_INVALID 2     /* bad argument */
-#define SWF_E_UNSUPPORTED 3 /* id or runtime this provider does not support */
+#define SWF_E_UNSUPPORTED 3 /* id, runtime or ABI this provider does not support */
 #define SWF_E_FAILED 4      /* activation or install failed */
 #define SWF_E_DISABLED 5    /* disabled by SceneWriterFramework.ini */
 #define SWF_E_SUPERSEDED 6  /* another candidate is already the provider */
@@ -54,11 +62,6 @@ typedef int32_t SWF_Result;
 #define SWF_RUNTIME_SE_1_5_97 (1ull << 1)
 #define SWF_RUNTIME_AE_1_7_104 (1ull << 2)
 #define SWF_RUNTIME_AE_1_6_1179_GOG (1ull << 3)
-
-/* Candidate states reported by SWF_CandidateInfo::GetState. */
-#define SWF_STATE_IDLE 0
-#define SWF_STATE_ACTIVE 1
-#define SWF_STATE_FAILED 2
 
 /* Capability bits: one per hook family that installed successfully. */
 typedef uint64_t SWF_Caps;
@@ -83,7 +86,7 @@ typedef uint64_t SWF_Caps;
                                                    * of the room placement fails only this bit, not the node calls */
 #define SWF_CAP_ALWAYS_RENDER (1ull << 18)          /* SWF_EVENT_ALWAYS_RENDER, SWF_HOOK_PORTAL_GRAPH_* */
 #define SWF_CAP_LOADED_3D (1ull << 19)              /* SWF_EVENT_3D_LOADED */
-#define SWF_CAP_SWITCH_CHILD_CALLS (1ull << 20)     /* SWF_HOOK_SWITCH_CHILD_UPDATE, SWF_WRITE_SWITCH_CHILD_CURRENT (abiMinor >= 16) */
+#define SWF_CAP_SWITCH_CHILD_CALLS (1ull << 20)     /* SWF_HOOK_SWITCH_CHILD_UPDATE, SWF_WRITE_SWITCH_CHILD_CURRENT */
 
 /* Subscription phases. Function-hook events fire PRE and POST around the engine call;
  * store events fire POST only. A subscription may ask for both. */
@@ -102,9 +105,9 @@ typedef uint64_t SWF_Caps;
 #define SWF_EVENT_SCENE_WRITE 9       /* SWF_SceneWriteEvent, PRE and POST around a plugin's SWF_Api::Write */
 #define SWF_EVENT_ALWAYS_RENDER 10    /* SWF_AlwaysRenderEvent, after an object entered or left a portal graph's always-render list */
 #define SWF_EVENT_3D_LOADED 11        /* SWF_Loaded3DEvent, after a loader thread built a reference's 3D */
-#define SWF_EVENT_CHILD_DETACHED 12   /* SWF_ChildEvent, after an NiNode child edit took `child` out of `parent`'s list (abiMinor >= 14) */
-#define SWF_EVENT_CHILDREN_COMPACTED 13 /* SWF_NodeEvent, after the engine closed the gaps in a node's child list (abiMinor >= 15) */
-#define SWF_EVENT_MULTIBOUND_MOVED 14 /* SWF_NodeEvent, after a multibound node's world bound became another one (abiMinor >= 15) */
+#define SWF_EVENT_CHILD_DETACHED 12   /* SWF_ChildEvent, after an NiNode child edit took `child` out of `parent`'s list */
+#define SWF_EVENT_CHILDREN_COMPACTED 13 /* SWF_NodeEvent, after the engine closed the gaps in a node's child list */
+#define SWF_EVENT_MULTIBOUND_MOVED 14 /* SWF_NodeEvent, after a multibound node's world bound became another one */
 
 /* Filter ids. A filter runs before the write and may veto it. */
 #define SWF_FILTER_SHOW 1 /* SWF_ShowFilterEvent: an engine LOD store about to clear kHidden */
@@ -160,7 +163,7 @@ typedef struct SWF_WrittenEvent
 	SWF_Fields fields;
 } SWF_WrittenEvent;
 
-/* Scene writes (SWF_Api::Write, abiMinor >= 2): fields a participating plugin writes through SWF instead of
+/* Scene writes (SWF_Api::Write): fields a participating plugin writes through SWF instead of
  * storing them itself. SWF makes the store on the calling thread between SWF_EVENT_SCENE_WRITE's PRE and POST,
  * so every subscriber sees the plugin's write as it sees the engine's own writers'. A property is reference
  * counted as the engine's NiPointer counts it: the new one gains a reference before the store, and the old one
@@ -176,7 +179,7 @@ typedef struct SWF_WrittenEvent
                                           * `after` the switch's. Between SWF_EVENT_SCENE_WRITE's PRE and POST it fires
                                           * SWF_HOOK_SWITCH_CHILD_UPDATE's PRE and POST as the engine's call does, so a
                                           * subscriber to that hook sees both writers alike. SWF_E_UNSUPPORTED without
-                                          * SWF_CAP_SWITCH_CHILD_CALLS (abiMinor >= 16) */
+                                          * SWF_CAP_SWITCH_CHILD_CALLS */
 
 typedef struct SWF_SceneWriteEvent
 {
@@ -235,7 +238,7 @@ typedef struct SWF_ChildEvent
 	void* parent; /* NiNode* */
 	void* child;  /* NiAVObject*; may be null (an empty slot set or detached) */
 	uint32_t unchanged; /* CHILD_ATTACHED from SetAt: the slot already held `child` */
-	uint32_t flags;     /* SWF_CHILD_* (abiMinor >= 4) */
+	uint32_t flags;     /* SWF_CHILD_* */
 } SWF_ChildEvent;
 
 /* SWF_EVENT_CHILD_DETACHED fires only for a child that was in the list before the engine's edit and is not in its slot after it, so
@@ -267,7 +270,7 @@ typedef struct SWF_NodeEvent
 #define SWF_MOVE_SELECTIVE_UPDATE 3       /* the cells' update passes: UpdateSelectedDownwardPass */
 #define SWF_MOVE_PROJECTILE_3D 4          /* Projectile::Update3D (slot 0xAD): a projectile's world update, every frame */
 
-/* What SWF_MovedEvent::key points to (abiMinor >= 3). */
+/* What SWF_MovedEvent::key points to. */
 #define SWF_MOVED_KEY_REFERENCE 0 /* TESObjectREFR* */
 #define SWF_MOVED_KEY_NODE 1      /* NiAVObject*: a node the cells' update passes moved that has no reference */
 
@@ -279,7 +282,7 @@ typedef struct SWF_MovedEvent
 	uint32_t keyKind; /* SWF_MOVED_KEY_* */
 } SWF_MovedEvent;
 
-/* SWF_EVENT_ALWAYS_RENDER (abiMinor >= 11). A portal graph's always-render list (BSPortalGraph +0x58, count +0x68) holds
+/* SWF_EVENT_ALWAYS_RENDER. A portal graph's always-render list (BSPortalGraph +0x58, count +0x68) holds
  * objects with no parent that ShadowSceneNode::OnVisible culls after the rooms. A reference whose 3D touches two or more
  * portals when it is placed goes there: the placement queues it (graph +0x78) and takes it out of its room, and the
  * graph's commit moves the queue into the list. The event fires on the writer's thread, once per object whose membership
@@ -298,7 +301,7 @@ typedef struct SWF_AlwaysRenderEvent
 	uint32_t hook;   /* the writer: SWF_HOOK_PORTAL_GRAPH_* */
 } SWF_AlwaysRenderEvent;
 
-/* SWF_EVENT_3D_LOADED (abiMinor >= 13). A queued reference's load task (QueuedReference::RunLoad3D, which the actor, character
+/* SWF_EVENT_3D_LOADED. A queued reference's load task (QueuedReference::RunLoad3D, which the actor, character
  * and tree tasks share) called TESObjectREFR::Load3D and is about to store the result in the task. The object is complete and
  * has no parent; the game attaches it later, usually on another thread, or drops it if the task is cancelled. Fires on the
  * loader thread, with phase POST. The caller's reference keeps the object alive through the callback; take one of your own to
@@ -326,8 +329,8 @@ typedef struct SWF_CallEvent
 	SWF_EventHeader header;
 	uint32_t hook;
 	uint32_t argCount;
-	uint64_t args[SWF_CALL_MAX_ARGS];
 	uint64_t result;
+	uint64_t args[SWF_CALL_MAX_ARGS]; /* last, so that a later minor can add arguments */
 } SWF_CallEvent;
 
 /* SWF_CAP_FADE_CALLS */
@@ -504,13 +507,13 @@ typedef struct SWF_CallEvent
                                          * (childRevID[index] = revID, 0xd29990) and the child's UpdateDownwardPass (slot
                                          * 0x2C) with the switch's update time. Only when the child is not current: a
                                          * selection made since its last update. On the thread culling the switch, before its
-                                         * cull of the child. Also fired by SWF_WRITE_SWITCH_CHILD_CURRENT (abiMinor >= 16) */
+                                         * cull of the child. Also fired by SWF_WRITE_SWITCH_CHILD_CURRENT */
 /* SWF_CAP_PROPERTY_CALLS */
 #define SWF_HOOK_LIGHTING_ACCEPTS_EFFECT_DATA 83 /* BSLightingShaderProperty slot 0x39 (property) -> bool: whether the property
                                                   * may take effect data. The engine's attach walk and CommonLib's
                                                   * NiAVObject::TintScenegraph ask it right before they store the data (+0x68).
                                                   * A plugin's store is inlined, and nothing else tells of it: the data is
-                                                  * there once the asking thread has gone on (abiMinor >= 18) */
+                                                  * there once the asking thread has gone on */
 #define SWF_HOOK_COUNT 84
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
@@ -547,7 +550,7 @@ typedef void (*SWF_IntegrityFn)(const SWF_IntegrityEntry* entry, void* user);
 
 typedef struct SWF_ProviderInfo
 {
-	uint32_t size; /* set by the caller to sizeof(SWF_ProviderInfo) */
+	uint32_t size; /* the caller sets it to sizeof(SWF_ProviderInfo); GetProviderInfo to the bytes it filled */
 	uint32_t abiMajor;
 	uint32_t abiMinor;
 	uint32_t candidateCount; /* candidates seen at election */
@@ -562,10 +565,12 @@ typedef struct SWF_Api
 	uint32_t size;
 	uint32_t abiMinor;
 
+	/* Fills as much of `out` as both sides know (out->size). */
 	SWF_Result (*GetProviderInfo)(SWF_ProviderInfo* out);
 	SWF_Caps (*GetCaps)(void);
 
-	/* Lower priority runs first; equal priorities run in subscription order. */
+	/* Lower priority runs first; equal priorities run in subscription order. `out` is required, and gets the handle for Unsubscribe.
+	 * The DLL holding `fn` must stay loaded for the life of the process, also after Unsubscribe. AddFilter: the same. */
 	SWF_Result (*Subscribe)(uint32_t eventId, uint32_t phases, int32_t priority, SWF_EventFn fn, void* user, SWF_Subscription* out);
 	SWF_Result (*Unsubscribe)(SWF_Subscription subscription);
 
@@ -582,33 +587,38 @@ typedef struct SWF_Api
 	 * replaced (for hardware-watch diagnostics). Any output pointer may be null. */
 	SWF_Result (*ResolveSite)(uintptr_t address, uint32_t* eventId, uint32_t* site, uint32_t* siteOffset);
 
-	/* abiMinor >= 1. Re-reads every patch SWF installed and reports each one rewritten since (by a plugin
+	/* Re-reads every patch SWF installed and reports each one rewritten since (by a plugin
 	 * hooking the same code after SWF), with the module its new bytes lead into; also logs them. Repairs
 	 * nothing: a later hook that calls on still reaches SWF's. `fn` may be null. Returns the count. Hosts
 	 * call it once the game's data has loaded (SKSE kDataLoaded), when every plugin has installed. */
 	uint32_t (*CheckIntegrity)(SWF_IntegrityFn fn, void* user);
 
-	/* abiMinor >= 2. Writes `value` into `object`'s field `kind` (SWF_WRITE_*) and fires SWF_EVENT_SCENE_WRITE
+	/* Writes `value` into `object`'s field `kind` (SWF_WRITE_*) and fires SWF_EVENT_SCENE_WRITE
 	 * around the store. On any thread the engine allows that write on; SWF adds no locking of its own. */
 	SWF_Result (*Write)(uint32_t kind, void* object, uint64_t value);
 } SWF_Api;
 
+/* Candidate states reported by SWF_CandidateInfo::GetState. */
+#define SWF_STATE_IDLE 0
+#define SWF_STATE_ACTIVE 1
+#define SWF_STATE_FAILED 2
+
+/* Frozen for every ABI major, so that copies of any two versions can hold one election. */
 typedef struct SWF_CandidateInfo
 {
 	uint32_t size;
-	uint32_t abiMajor;
-	uint32_t abiMinor;
-	uint32_t reserved;
+	uint32_t abiMajor;       /* this copy's */
+	uint32_t abiOldestMajor; /* the oldest one it serves as the provider */
+	uint32_t abiMinor;       /* of abiMajor */
 	uint64_t implVersion;
-	uint64_t runtimeMask;
+	uint64_t runtimeMask; /* SWF_RUNTIME_*: the game versions it has tables for */
 	const char* hostName;
-
 	uint32_t (*GetState)(void);
-	/* Idempotent: installs on the first successful call, then returns the cached result.
-	 * `candidateCount` is recorded for SWF_ProviderInfo. */
+	/* For the election only: installs on the first successful call, then returns the cached result. */
 	SWF_Result (*Activate)(uint32_t candidateCount);
-	/* Returns the table if this candidate is active and serves `abiMinorWanted`. */
-	const SWF_Api* (*GetApi)(uint32_t abiMinorWanted);
+	/* The API of an ABI major, from abiOldestMajor to abiMajor, at `abiMinorWanted` or newer; null if this copy is not the provider, or does
+	 * not serve that. The table belongs to that major only. */
+	const void* (*GetApi)(uint32_t abiMajor, uint32_t abiMinorWanted);
 } SWF_CandidateInfo;
 
 typedef const SWF_CandidateInfo* (*SWF_CandidateFn)(void);

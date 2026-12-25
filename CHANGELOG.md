@@ -1,8 +1,27 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+Every change of the ABI raises the version, and every incompatible one raises the ABI's major. Before 1.0.0 a newer copy need not serve the
+older majors.
 
-First release. Supports SE 1.5.97, AE 1.6.1170, AE 1.7.104 and AE 1.6.1179 (GOG).
+## 0.2.0 (unreleased)
+
+ABI 2.0. It does not serve ABI 1, which 0.1.0 had: update plugins built for it.
+
+- One election for all ABI majors. The export is `SWF_Candidate`, `SWF_CandidateInfo` is frozen and names the majors a copy serves, and
+  `GetApi` takes the major and minor a client needs. A client that the provider does not serve gets no table, and the log says why.
+- Beside a copy of 0.1.0 only one of them hooks the engine: the newer one, unless the older is pinned or already active. The log names the
+  one that is left out.
+- `SWF_ConnectOrWhy` tells a missing provider from one that does not serve the client's ABI.
+- Between copies of one version the newer ABI wins, before the file name decides.
+- `SWF_CallEvent::args` is the last member, so that calls with more arguments can be added.
+- `GetProviderInfo` fills as much as the caller's struct holds.
+- The functions, events, hooks and fields of ABI 1's minors 1 to 18 are all in 2.0, so no `abiMinor` check is needed for them.
+- The standalone plugin loads on every supported game version, SE 1.5.97 and GOG's among them, and logs a `summary:` line.
+- The log of the GOG build is in its own folder under My Games. Module names in the log and in the API are UTF-8.
+
+## 0.1.0
+
+First version. Supports SE 1.5.97, AE 1.6.1170, AE 1.7.104 and AE 1.6.1179 (GOG).
 
 ### Licensing and headers
 
@@ -79,51 +98,3 @@ First release. Supports SE 1.5.97, AE 1.6.1170, AE 1.7.104 and AE 1.6.1179 (GOG)
   its downward update), which the engine makes in the cull, not the world update. `SWF_WRITE_SWITCH_CHILD_CURRENT` makes the
   same write for a plugin that culls without the engine, and fires the hook's events around it as the engine's call does.
 - `SiteCount`, `ResolveSite` and `CheckIntegrity`.
-
-### ABI notes
-
-The ABI stays pre-release until 1.0.0, so struct layouts and ids may still change. From 1.0.0:
-
-- the C ABI only grows (`tests/abi_layout.cpp` freezes the layouts);
-- new functions go at the end of `SWF_Api`, and `SWF_ABI_MINOR` rises with them;
-- event, filter, hook and capability ids are only ever added, never changed.
-
-Within 0.x:
-
-- `SWF_ABI_MINOR` 1 added `CheckIntegrity`.
-- `SWF_ABI_MINOR` 2 added `Write` and `SWF_EVENT_SCENE_WRITE`.
-- `SWF_ABI_MINOR` 3 added `SWF_MovedEvent::keyKind` (`SWF_MOVED_KEY_*`: whether the key is a reference or a node).
-- `SWF_ABI_MINOR` 4 added `SWF_ChildEvent::flags`. `SWF_CHILD_REPARENT` marks the detach an attach or set makes of a child
-  that still has a parent, so a client can take the detach and the attach that follows as one move.
-- `SWF_ABI_MINOR` 5 added `SWF_HOOK_WATER_NORMALS_UPDATE` to the material calls: the water object's per-frame material
-  update, which stores its normal textures into the water material in place once they load.
-- `SWF_ABI_MINOR` 6 added `SWF_HOOK_REFERENCE_ENABLE` (node calls), `SWF_HOOK_SET_REFRACTION` (property calls),
-  `SWF_HOOK_ALPHA_TEST_REF_CONTROLLER_UPDATE` (material calls), `SWF_HOOK_EFFECT_SET_MATERIAL_ALPHA` and
-  `SWF_HOOK_EFFECT_DATA_SET` (effect calls).
-- `SWF_ABI_MINOR` 7 added `SWF_HOOK_ANIMATED_CELL_OBJECTS`, `SWF_HOOK_PARTICLES_JOB` and `SWF_HOOK_UPDATE_CELL_NODE` (node calls).
-- `SWF_ABI_MINOR` 8 added `SWF_HOOK_ADD_LIGHT`, `SWF_HOOK_ADD_BSLIGHT`, `SWF_HOOK_REMOVE_LIGHT`, `SWF_HOOK_OBJECT_UPDATE`,
-  `SWF_HOOK_PROCESS_QUEUED_LIGHTS` and `SWF_HOOK_CELL_LIGHT_COLORS`
-  (node calls).
-- `SWF_ABI_MINOR` 9 added `SWF_HOOK_EFFECT_GET_RENDER_PASSES` (effect calls): an effect property's render passes, whose
-  POST is the point where the fade values it stores inline (the property's alpha) are written.
-- `SWF_ABI_MINOR` 10 added `SWF_HOOK_CELL_PLACE_3D` and its family, `SWF_CAP_CELL_PLACEMENT_CALLS`: a reference's 3D
-  placed under the room of its cell that holds its world bound centre, from every caller (the 3D attach, the cell's
-  AttachReference, actor moves). The hook is a family of its own, so another plugin's patch of it clears only that bit.
-- `SWF_ABI_MINOR` 11 added `SWF_EVENT_ALWAYS_RENDER` (`SWF_AlwaysRenderEvent`) and its family, `SWF_CAP_ALWAYS_RENDER`, with
-  the list's writers as `SWF_HOOK_PORTAL_GRAPH_COMMIT`, `_ADD`, `_REMOVE` and `_DESTROY`: one event per object whose
-  membership a writer changed, after it, from the list before and after the writer.
-- `SWF_ABI_MINOR` 12 added `SWF_HOOK_WATER_ADD` and `SWF_HOOK_WATER_FLOWMAP` (property calls): `TESWaterSystem::AddWater`
-  and the cell attach's flowmap setup after it, whose POSTs are where a water shape's property holds its plane, offsets and
-  water flags. A cell's water is attached to the scene before both calls.
-- `SWF_ABI_MINOR` 13 added `SWF_EVENT_3D_LOADED` (`SWF_Loaded3DEvent`) and its family, `SWF_CAP_LOADED_3D`: one call site in
-  `QueuedReference::RunLoad3D`. A load that returned no 3D fires nothing. Also `SWF_HOOK_DISMEMBER_SHOW_ALL`
-  (node calls): every dismember partition under an object shown, stored inline, as a head attach does on its loader thread.
-- `SWF_ABI_MINOR` 14 added `SWF_EVENT_CHILD_DETACHED` (`SWF_ChildEvent`) to the structure family, from the detours it has.
-- `SWF_ABI_MINOR` 15 added `SWF_EVENT_CHILDREN_COMPACTED` to the structure family and `SWF_EVENT_MULTIBOUND_MOVED` to the moves
-  (both `SWF_NodeEvent`), one detour each.
-- `SWF_ABI_MINOR` 16 added `SWF_HOOK_SWITCH_CHILD_UPDATE` and its family, `SWF_CAP_SWITCH_CHILD_CALLS`: a detour of
-  `NiSwitchNode::OnVisible` that fires only when the selected child is not current, around that write, made by SWF; and
-  `SWF_WRITE_SWITCH_CHILD_CURRENT`, which needs the family.
-- `SWF_ABI_MINOR` 18 added `SWF_HOOK_LIGHTING_ACCEPTS_EFFECT_DATA` (property calls): the question a plugin asks before it stores
-  effect data on a Lighting property inline, as CommonLib's `NiAVObject::TintScenegraph` does.
-- A client asks for the minor it was built with, so it connects only to a provider at least that new.

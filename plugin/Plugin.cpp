@@ -1,11 +1,14 @@
 // Standalone SceneWriterFramework.dll: an SKSE plugin whose only job is to be a candidate
 // and to run the election at kPostLoad. It declares the few SKSE structs it needs itself
 // (SKSE PluginAPI.h layouts) so the plugin does not depend on CommonLib.
+#include "core/Election.h"
 #include "core/Log.h"
-#include "swf/swf_loader.h"
+#include "swf/swf.hpp"
 #include "swf/swf_embed.h"
 
 #include <cstdint>
+#include <format>
+#include <string>
 
 namespace
 {
@@ -55,12 +58,37 @@ namespace
 		return ((major & 0xFF) << 24) | ((minor & 0xFF) << 16) | ((build & 0xFFF) << 4);
 	}
 
+	uint32_t g_gameVersion = 0;  // SKSE's packed form
+
+	/// One line with all that decides how this copy runs: the game, the provider and its hook families.
+	void LogSummary()
+	{
+		namespace election = swf::election;
+		const std::string game = std::format("Skyrim {}.{}.{} (runtime {:#x})", g_gameVersion >> 24, (g_gameVersion >> 16) & 0xFF,
+			(g_gameVersion >> 4) & 0xFFF, election::RunningRuntime());
+		const auto candidates = election::FindCandidates();
+		const size_t active = election::detail::Find(candidates, SWF_STATE_ACTIVE);
+		if (active == election::ElectionReport::npos) {
+			swf::log::Error("summary: {}; no provider", game);
+			return;
+		}
+		const SWF_CandidateInfo& provider = candidates[active].info;
+		const std::string name = std::format("{} {}", provider.hostName, swf::VersionString(provider.implVersion));
+		if (const swf::Api api = swf::Api::Connect())
+			swf::log::Info("summary: {}; provider {}; caps {:#x}", game, name, api.Caps());
+		else
+			swf::log::Error("summary: {}; provider {}, which serves ABI {} to {} and not this copy's {}.{}", game, name, provider.abiOldestMajor,
+				provider.abiMajor, SWF_ABI_MAJOR, SWF_ABI_MINOR);
+	}
+
 	void OnMessage(SKSEMessagingInterface::Message* message)
 	{
 		if (!message)
 			return;
-		if (message->type == kMessage_PostLoad)
+		if (message->type == kMessage_PostLoad) {
 			SWF_Embed_OnPostLoad();
+			LogSummary();
+		}
 		// Every plugin has installed by now: SWF's patches that another rewrote since are logged, with the module (whichever
 		// copy is the provider checks; a host that embeds SWF may call it again).
 		if (message->type == kMessage_DataLoaded)
@@ -113,6 +141,7 @@ extern "C" __declspec(dllexport) bool SKSEPlugin_Load(const SKSEInterface* skse)
 {
 	if (!skse || skse->isEditor)
 		return false;
+	g_gameVersion = skse->runtimeVersion;
 	auto* messaging = static_cast<SKSEMessagingInterface*>(skse->QueryInterface(kInterface_Messaging));
 	if (!messaging || !messaging->RegisterListener(skse->GetPluginHandle(), "SKSE", &OnMessage)) {
 		swf::log::Error("standalone plugin: SKSE messaging unavailable");

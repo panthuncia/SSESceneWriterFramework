@@ -12,7 +12,10 @@
 
 #include <Windows.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cstring>
+#include <format>
 #include <mutex>
 #include <string>
 
@@ -45,17 +48,20 @@ namespace swf::inline SWF_NAMESPACE::provider
 
 		SWF_Result GetProviderInfo(SWF_ProviderInfo* out)
 		{
-			if (!out || out->size < sizeof(SWF_ProviderInfo))
+			if (!out || out->size < 2 * sizeof(uint32_t))
 				return SWF_E_INVALID;
 			if (!Ready())
 				return SWF_E_NOT_READY;
-			out->abiMajor = SWF_ABI_MAJOR;
-			out->abiMinor = SWF_ABI_MINOR;
-			out->candidateCount = candidates;
-			out->implVersion = kImplVersion;
-			out->runtimeMask = kRuntimeMask;
-			out->caps = caps.load();
-			out->hostName = log::HostName();
+			SWF_ProviderInfo info{};
+			info.size = (std::min)(out->size, static_cast<uint32_t>(sizeof(info)));
+			info.abiMajor = kAbiMajor;
+			info.abiMinor = SWF_ABI_MINOR;
+			info.candidateCount = candidates;
+			info.implVersion = kImplVersion;
+			info.runtimeMask = kRuntimeMask;
+			info.caps = caps.load();
+			info.hostName = log::HostName();
+			std::memcpy(out, &info, info.size);
 			return SWF_OK;
 		}
 
@@ -167,10 +173,34 @@ namespace swf::inline SWF_NAMESPACE::provider
 			&Write,
 		};
 
+		/// One activation at a time in the process, whichever copies the elections run in.
+		class ProcessLock
+		{
+		public:
+			ProcessLock() :
+				mutex(CreateMutexA(nullptr, FALSE, ("Local\\SceneWriterFramework." + std::to_string(GetCurrentProcessId())).c_str()))
+			{
+				if (mutex)
+					WaitForSingleObject(mutex, INFINITE);
+			}
+			~ProcessLock()
+			{
+				if (mutex) {
+					ReleaseMutex(mutex);
+					CloseHandle(mutex);
+				}
+			}
+			ProcessLock(const ProcessLock&) = delete;
+			ProcessLock& operator=(const ProcessLock&) = delete;
+
+		private:
+			HANDLE mutex;
+		};
+
 		bool OtherCandidateActive()
 		{
 			for (const auto& candidate : election::FindCandidates())
-				if (candidate.info->GetState() == SWF_STATE_ACTIVE)
+				if (candidate.info.GetState() == SWF_STATE_ACTIVE)
 					return true;
 			return false;
 		}
@@ -199,6 +229,7 @@ namespace swf::inline SWF_NAMESPACE::provider
 
 	SWF_Result Activate(uint32_t candidateCount)
 	{
+		const ProcessLock process;
 		std::lock_guard lock(activateMutex);
 		switch (state.load()) {
 		case SWF_STATE_ACTIVE:
@@ -260,14 +291,30 @@ namespace swf::inline SWF_NAMESPACE::provider
 		++installCount;
 #endif
 		state.store(SWF_STATE_ACTIVE, std::memory_order_release);
-		log::Info("active as provider for {} (abi {}.{}, {} candidates, caps {})", tables::Active().name, SWF_ABI_MAJOR, SWF_ABI_MINOR, candidateCount,
+		log::Info("active as provider for {} (abi {}.{}, {} candidates, caps {})", tables::Active().name, kAbiMajor, SWF_ABI_MINOR, candidateCount,
 			CapsString(installed));
 		return SWF_OK;
 	}
 
-	const SWF_Api* GetApi(uint32_t abiMinorWanted)
+	// Every major from kAbiOldestMajor on has its table here (the rule in swf.h).
+	const void* GetApi(uint32_t abiMajor, uint32_t abiMinorWanted)
 	{
-		return Ready() && abiMinorWanted <= SWF_ABI_MINOR ? &kApi : nullptr;
+		if (!Ready())
+			return nullptr;
+		if (abiMajor >= kAbiOldestMajor && abiMajor <= kAbiMajor) {
+#if defined(SWF_TESTING_NEXT_MAJOR) || defined(SWF_TESTING_NEXT_MAJOR_ALONE)
+			// Stands for a copy of the next major, with a table of its own.
+			static constexpr SWF_Api kNext = kApi;
+			if (abiMajor == SWF_ABI_MAJOR + 1)
+				return &kNext;
+#endif
+			if (abiMajor == SWF_ABI_MAJOR && abiMinorWanted <= SWF_ABI_MINOR)
+				return &kApi;
+		}
+		log::Warn("refused a plugin that needs ABI {}.{}: this provider serves {}, its own major up to minor {}. {}", abiMajor, abiMinorWanted,
+			kAbiOldestMajor == kAbiMajor ? std::to_string(kAbiMajor) : std::format("{} to {}", kAbiOldestMajor, kAbiMajor), SWF_ABI_MINOR,
+			abiMajor < kAbiOldestMajor ? "Update that plugin" : "Update SceneWriterFramework, or remove the pin from its ini");
+		return nullptr;
 	}
 
 #ifdef SWF_TESTING

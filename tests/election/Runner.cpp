@@ -1,16 +1,20 @@
 // Election scenarios, one per process (ctest runs each by name): a provider pins its
 // module, so state cannot be reset by unloading.
 //
-// Hosts: swf_host_a 0.1.0, swf_host_b 0.2.0, swf_host_c 0.2.0, swf_host_d 0.3.0 (late).
+// Hosts: swf_host_a 0.1.0, swf_host_b 0.2.0, swf_host_c 0.2.0, swf_host_d 0.3.0 (late). With the next ABI major: swf_host_e 1.0.0 and
+// swf_host_g 0.2.0, which serve this one too, and swf_host_f 1.1.0, which does not. swf_host_v1 is a build of ABI major 1.
 #include "swf/swf.h"
 #include "swf/swf.hpp"
 
 #include <Windows.h>
 
 #include <bit>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -76,6 +80,15 @@ namespace
 		std::fprintf(file, "[Election]\n%s\n", body);
 		std::fclose(file);
 		SetEnvironmentVariableA("SWF_INI_PATH", path.c_str());
+	}
+
+	bool Logged(const char* text)
+	{
+		char path[MAX_PATH];
+		CHECK(GetEnvironmentVariableA("SWF_LOG_PATH", path, MAX_PATH));
+		std::ifstream file(path);
+		const std::string log{ std::istreambuf_iterator<char>(file), {} };
+		return log.find(text) != std::string::npos;
 	}
 
 	const char* ProviderHost(const SWF_Api* api)
@@ -206,6 +219,159 @@ namespace
 		return 0;
 	}
 
+	struct Client
+	{
+		HMODULE module = LoadLibraryA("swf_client_only.dll");
+		const SWF_Api* (*Connect)() = Export<const SWF_Api* (*)()>(module, "TestClient_Connect");
+		const void* (*NextMajor)() = Export<const void* (*)()>(module, "TestClient_ConnectNextMajor");
+		SWF_Result (*Why)() = Export<SWF_Result (*)()>(module, "TestClient_Why");
+	};
+
+	uint32_t Installs(const Abc& hosts)
+	{
+		return hosts.a.Installs() + hosts.b.Installs() + hosts.c.Installs();
+	}
+
+	// A pinned provider that is older than a host and a client: they get no table, and the host's copy does not hook.
+	int OldProviderNewClient()
+	{
+		WriteIni("PinHost=swf_host_a.dll");
+		const Client client;
+		CHECK(client.Why() == SWF_E_NOT_READY);
+		Abc hosts;
+		const Host next = Load("swf_host_e.dll");
+		CHECK(next.PostLoad() == nullptr);
+		const SWF_Api* a = hosts.a.PostLoad();
+		CHECK(a != nullptr && client.Connect() == a && client.Why() == SWF_OK);
+		CHECK(next.Installs() == 0 && Installs(hosts) == 1);
+		CHECK(client.NextMajor() == nullptr);
+		CHECK(Logged("this copy does not hook the engine, because swf_host_a.dll 0.1.0.0"));
+		CHECK(Logged("refused a plugin that needs ABI 3.0"));
+		return 0;
+	}
+
+	// A provider of a newer major serves this one's hosts and clients, from the same hooks.
+	int NewProviderOldClient()
+	{
+		const Client client;
+		Abc hosts;
+		const Host next = Load("swf_host_e.dll");
+		const SWF_Api* a = hosts.a.PostLoad();
+		CHECK(std::strcmp(ProviderHost(a), "swf_host_e.dll") == 0);
+		CHECK(hosts.b.PostLoad() == a && client.Connect() == a);
+		const SWF_Api* newer = next.PostLoad();
+		CHECK(newer != nullptr && newer != a && client.NextMajor() == newer);
+		CHECK(next.Installs() == 1 && Installs(hosts) == 0);
+		return 0;
+	}
+
+	// The newest copy no longer serves this major. It is still the one provider, and refuses everyone built for this major.
+	int DroppedMajor()
+	{
+		const Client client;
+		Abc hosts;
+		const Host next = Load("swf_host_f.dll");
+		CHECK(!hosts.a.PostLoad() && !hosts.b.PostLoad());
+		CHECK(next.Installs() == 1 && Installs(hosts) == 0);
+		CHECK(!client.Connect() && client.Why() == SWF_E_UNSUPPORTED && client.NextMajor());
+		CHECK(Logged("election: swf_host_a.dll is built for ABI 2, which swf_host_f.dll does not serve"));
+		CHECK(Logged("refused a plugin that needs ABI 2.0"));
+		return 0;
+	}
+
+	// Of two copies with one version, the one with the newer ABI wins, whatever its name.
+	int TieByAbi()
+	{
+		Abc hosts;
+		const Host next = Load("swf_host_g.dll");
+		CHECK(std::strcmp(ProviderHost(hosts.b.PostLoad()), "swf_host_g.dll") == 0);
+		CHECK(next.Installs() == 1 && Installs(hosts) == 0);
+		return 0;
+	}
+
+	// The newest copy is the provider beside one of ABI major 1, whose host is refused.
+	void ExpectV1Refused(const Abc& hosts, const Host& old)
+	{
+		CHECK(hosts.b.Installs() == 1 && Installs(hosts) == 1);
+		CHECK(old.Installs() == 0 && old.State() == SWF_STATE_IDLE);
+		CHECK(Logged("election: swf_host_v1.dll is built for ABI 1, which swf_host_b.dll does not serve"));
+		CHECK(Logged("refused a plugin that needs ABI 1."));
+	}
+
+	// The major 1 copy hooks the engine, so no other does.
+	void ExpectV1Provider(const Abc& hosts, const Host& old)
+	{
+		CHECK(old.Installs() == 1 && old.State() == SWF_STATE_ACTIVE && Installs(hosts) == 0);
+		CHECK(Logged("this copy does not hook the engine, because swf_host_v1.dll 0.1.0.0"));
+	}
+
+	int V1First()
+	{
+		const Host old = Load("swf_host_v1.dll");
+		Abc hosts;
+		CHECK(!old.PostLoad());
+		CHECK(std::strcmp(ProviderHost(hosts.a.PostLoad()), "swf_host_b.dll") == 0);
+		ExpectV1Refused(hosts, old);
+		return 0;
+	}
+
+	int V1Last()
+	{
+		Abc hosts;
+		const Host old = Load("swf_host_v1.dll");
+		CHECK(std::strcmp(ProviderHost(hosts.a.PostLoad()), "swf_host_b.dll") == 0);
+		CHECK(!old.PostLoad());
+		ExpectV1Refused(hosts, old);
+		return 0;
+	}
+
+	// It has elected itself before the others are loaded.
+	int V1Early()
+	{
+		const Host old = Load("swf_host_v1.dll");
+		CHECK(old.PostLoad() != nullptr);
+		Abc hosts;
+		CHECK(!hosts.a.PostLoad() && !hosts.b.PostLoad());
+		ExpectV1Provider(hosts, old);
+		return 0;
+	}
+
+	int V1PinnedFirst()
+	{
+		WriteIni("PinHost=swf_host_v1.dll");
+		const Host old = Load("swf_host_v1.dll");
+		Abc hosts;
+		CHECK(old.PostLoad() != nullptr);
+		CHECK(!hosts.a.PostLoad());
+		ExpectV1Provider(hosts, old);
+		return 0;
+	}
+
+	int V1PinnedLast()
+	{
+		WriteIni("PinHost=swf_host_v1.dll");
+		Abc hosts;
+		const Host old = Load("swf_host_v1.dll");
+		CHECK(!hosts.a.PostLoad());
+		CHECK(old.PostLoad() != nullptr);
+		ExpectV1Provider(hosts, old);
+		return 0;
+	}
+
+	// Every newer copy fails, and then the major 1 copy's own election, which tries them again, finds it active.
+	int V1Fallback()
+	{
+		const Host old = Load("swf_host_v1.dll");
+		Abc hosts;
+		hosts.a.SetFail(true);
+		hosts.b.SetFail(true);
+		hosts.c.SetFail(true);
+		CHECK(!hosts.a.PostLoad());
+		CHECK(old.PostLoad() != nullptr);
+		ExpectV1Provider(hosts, old);
+		return 0;
+	}
+
 	struct Seen
 	{
 		std::vector<int> order;
@@ -237,6 +403,16 @@ namespace
 		CHECK(api->GetProviderInfo(&info) == SWF_OK);
 		CHECK(info.candidateCount == 3);
 		CHECK(info.implVersion == SWF_MAKE_VERSION(0, 2, 0, 0));
+		CHECK(info.size == sizeof(info) && info.hostName != nullptr);
+
+		// A caller with a shorter struct gets what fits.
+		SWF_ProviderInfo part{};
+		part.size = offsetof(SWF_ProviderInfo, implVersion);
+		CHECK(api->GetProviderInfo(&part) == SWF_OK);
+		CHECK(part.size == offsetof(SWF_ProviderInfo, implVersion) && part.abiMajor == SWF_ABI_MAJOR && part.candidateCount == 3);
+		CHECK(part.implVersion == 0 && part.hostName == nullptr);
+		part.size = 0;
+		CHECK(api->GetProviderInfo(&part) == SWF_E_INVALID);
 
 		const SWF_EventFn fn = &Record;
 
@@ -246,6 +422,7 @@ namespace
 		CHECK(api->Subscribe(SWF_EVENT_WRITTEN, SWF_PHASE_POST, 10, fn, reinterpret_cast<void*>(3), &same) == SWF_OK);
 		CHECK(api->Subscribe(0, SWF_PHASE_POST, 0, fn, nullptr, &same) == SWF_E_INVALID);
 		CHECK(api->Subscribe(SWF_EVENT_WRITTEN, 0, 0, fn, nullptr, &same) == SWF_E_INVALID);
+		CHECK(api->Subscribe(SWF_EVENT_WRITTEN, SWF_PHASE_POST, 0, fn, nullptr, nullptr) == SWF_E_INVALID);
 
 		int object = 0;
 		CHECK(api->NotifyWritten(&object, SWF_FIELD_HIDDEN | SWF_FIELD_FADE) == SWF_OK);
@@ -312,7 +489,7 @@ namespace
 	{
 		Abc hosts;
 		const SWF_Api* api = hosts.a.PostLoad();
-		CHECK(api != nullptr && api->abiMinor >= 2 && api->size >= sizeof(SWF_Api));
+		CHECK(api != nullptr && api->size >= sizeof(SWF_Api));
 		SWF_Subscription subscription = 0;
 		CHECK(api->Subscribe(SWF_EVENT_SCENE_WRITE, SWF_PHASE_PRE | SWF_PHASE_POST, 0, &RecordWrite, nullptr, &subscription) == SWF_OK);
 
@@ -435,6 +612,16 @@ int main(int argc, char** argv)
 		{ "unsupported_runtime", &UnsupportedRuntime },
 		{ "late_candidate", &LateCandidate },
 		{ "client_only", &ClientOnly },
+		{ "old_provider_new_client", &OldProviderNewClient },
+		{ "new_provider_old_client", &NewProviderOldClient },
+		{ "dropped_major", &DroppedMajor },
+		{ "tie_by_abi", &TieByAbi },
+		{ "v1_first", &V1First },
+		{ "v1_last", &V1Last },
+		{ "v1_early", &V1Early },
+		{ "v1_pinned_first", &V1PinnedFirst },
+		{ "v1_pinned_last", &V1PinnedLast },
+		{ "v1_fallback", &V1Fallback },
 		{ "dispatch", &Dispatch },
 		{ "scene_write", &SceneWrite },
 		{ "cpp_api", &CppApi },

@@ -1,21 +1,26 @@
 // The provider election, run by every SWF copy at kPostLoad (SWF_Embed_OnPostLoad).
 //
-// Every copy runs this same code, so the result does not depend on which copy runs it first.
-// The algorithm is frozen for ABI major 1:
+// Every copy runs this same code, so the result does not depend on which copy runs it first. The
+// algorithm is frozen for every ABI major, because copies of all majors take part in one election
+// (two providers would hook the engine twice):
 //
-//  1. Find every module exporting SWF_Candidate_v1.
+//  1. Find every module exporting SWF_Candidate, and the copies of ABI major 1, which export only
+//     SWF_Candidate_v1 (core/AbiV1.h).
 //  2. If one candidate is already active, that is the provider. Done.
-//  3. Otherwise drop candidates of another ABI major or without an address table for the
-//     running game, then try Activate() in this order: pinned by SceneWriterFramework.ini
-//     first, then implVersion descending, then module file name ascending (case-insensitive),
-//     then full module path ascending. The first candidate whose Activate() succeeds is the
-//     provider.
+//  3. Otherwise drop candidates without an address table for the running game, then try Activate()
+//     in this order: pinned by SceneWriterFramework.ini first, then implVersion descending, then
+//     abiMajor and abiMinor descending, then module file name ascending (case-insensitive), then
+//     full module path ascending. The first candidate whose Activate() succeeds is the provider.
+//
+// The newest copy wins also when it no longer serves another copy's pre-release ABI major. That
+// copy's host is refused, and the log says so: an older provider would refuse the newer hosts instead.
 //
 // Clients do not elect: they find the active candidate (swf/swf_loader.h).
 //
 // Testing overrides: SWF_RUNTIME_OVERRIDE (runtime bit mask) and SWF_INI_PATH.
 #pragma once
 
+#include "core/AbiV1.h"
 #include "swf/swf.h"
 
 #include <Windows.h>
@@ -35,7 +40,7 @@ namespace swf::inline SWF_NAMESPACE::election
 {
 	struct Candidate
 	{
-		const SWF_CandidateInfo* info = nullptr;
+		SWF_CandidateInfo info{};  // a major 1 copy's, translated
 		HMODULE module = nullptr;
 		std::wstring path;
 	};
@@ -54,7 +59,7 @@ namespace swf::inline SWF_NAMESPACE::election
 		Settings settings;
 		static constexpr size_t npos = ~size_t(0);
 
-		std::vector<Candidate> candidates; // every module exporting SWF_Candidate_v1
+		std::vector<Candidate> candidates; // every copy of SWF in the process
 		size_t provider = npos;            // index into candidates
 		bool alreadyActive = false;        // provider was active before this election
 		std::vector<size_t> failed;        // tried and failed, in order
@@ -81,6 +86,31 @@ namespace swf::inline SWF_NAMESPACE::election
 			std::wstring result(path, length);
 			const auto slash = result.find_last_of(L"\\/");
 			return slash == std::wstring::npos ? std::wstring() : result.substr(0, slash + 1);
+		}
+
+		inline std::string Utf8(const std::wstring& wide)
+		{
+			const int length = WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
+			std::string result(static_cast<size_t>(length), '\0');
+			WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), static_cast<int>(wide.size()), result.data(), length, nullptr, nullptr);
+			return result;
+		}
+
+		// Text in the system's code page: a value from the ini, whose encoding the ini does not say.
+		inline std::string Utf8FromAnsi(const std::string& text)
+		{
+			std::wstring wide(text.size(), L'\0');
+			wide.resize(static_cast<size_t>(MultiByteToWideChar(CP_ACP, 0, text.c_str(), static_cast<int>(text.size()), wide.data(), static_cast<int>(wide.size()))));
+			return Utf8(wide);
+		}
+
+		// A module's file name without its folder, in UTF-8.
+		inline std::string ModuleFileName(HMODULE module)
+		{
+			wchar_t path[MAX_PATH];
+			const std::wstring full(path, GetModuleFileNameW(module, path, MAX_PATH));
+			const auto slash = full.find_last_of(L"\\/");
+			return Utf8(slash == std::wstring::npos ? full : full.substr(slash + 1));
 		}
 
 		// Parses "major.minor.patch[.build]"; the mask covers the parts given.
@@ -111,7 +141,7 @@ namespace swf::inline SWF_NAMESPACE::election
 		inline size_t Find(const std::vector<Candidate>& candidates, uint32_t state)
 		{
 			for (size_t i = 0; i < candidates.size(); ++i)
-				if (candidates[i].info->GetState() == state)
+				if (candidates[i].info.GetState() == state)
 					return i;
 			return ElectionReport::npos;
 		}
@@ -198,7 +228,13 @@ namespace swf::inline SWF_NAMESPACE::election
 		return settings;
 	}
 
-	/// Every loaded module exporting SWF_Candidate_v1, in module-list order.
+	/// Whether `info`'s copy, as the provider, serves hosts and clients of an ABI major.
+	inline bool Serves(const SWF_CandidateInfo& info, uint32_t abiMajor)
+	{
+		return abiMajor >= info.abiOldestMajor && abiMajor <= info.abiMajor;
+	}
+
+	/// Every copy of SWF in the process, in module-list order.
 	inline std::vector<Candidate> FindCandidates()
 	{
 		std::vector<HMODULE> modules(256);
@@ -215,11 +251,18 @@ namespace swf::inline SWF_NAMESPACE::election
 
 		std::vector<Candidate> candidates;
 		for (const HMODULE module : modules) {
-			const auto export_ = reinterpret_cast<SWF_CandidateFn>(GetProcAddress(module, SWF_CANDIDATE_EXPORT));
-			if (!export_)
-				continue;
-			const SWF_CandidateInfo* info = export_();
-			if (!info || info->size < sizeof(SWF_CandidateInfo) || !info->GetState || !info->Activate || !info->GetApi)
+			SWF_CandidateInfo info{};
+			if (const auto export_ = reinterpret_cast<SWF_CandidateFn>(GetProcAddress(module, SWF_CANDIDATE_EXPORT))) {
+				const SWF_CandidateInfo* own = export_();
+				if (!own || own->size < sizeof(SWF_CandidateInfo) || !own->GetState || !own->Activate || !own->GetApi)
+					continue;
+				info = *own;
+			} else if (const auto exportV1 = reinterpret_cast<v1::CandidateFn>(GetProcAddress(module, v1::kCandidateExport))) {
+				const v1::CandidateInfo* own = exportV1();
+				if (!own || own->size < sizeof(v1::CandidateInfo) || !own->GetState || !own->Activate)
+					continue;
+				info = v1::Translate(*own);
+			} else
 				continue;
 			wchar_t path[MAX_PATH];
 			const DWORD length = GetModuleFileNameW(module, path, MAX_PATH);
@@ -246,34 +289,38 @@ namespace swf::inline SWF_NAMESPACE::election
 
 		const Settings& settings = report.settings;
 		auto pinned = [&](const Candidate& candidate) {
-			if (!settings.pinHost.empty() && _stricmp(settings.pinHost.c_str(), candidate.info->hostName) == 0)
+			// The names are UTF-8. The ini may be too, or in the system's code page.
+			if (!settings.pinHost.empty() && (_stricmp(settings.pinHost.c_str(), candidate.info.hostName) == 0 ||
+												 _stricmp(detail::Utf8FromAnsi(settings.pinHost).c_str(), candidate.info.hostName) == 0))
 				return true;
 			return settings.pinVersion != 0 &&
-			       (candidate.info->implVersion & settings.pinVersionMask) == settings.pinVersion;
+			       (candidate.info.implVersion & settings.pinVersionMask) == settings.pinVersion;
 		};
 
 		std::vector<size_t> order;
-		for (size_t i = 0; i < report.candidates.size(); ++i) {
-			const SWF_CandidateInfo* info = report.candidates[i].info;
-			if (info->abiMajor == SWF_ABI_MAJOR && (info->runtimeMask & report.runtime))
+		for (size_t i = 0; i < report.candidates.size(); ++i)
+			if (report.candidates[i].info.runtimeMask & report.runtime)
 				order.push_back(i);
-		}
 		std::sort(order.begin(), order.end(), [&](size_t ia, size_t ib) {
 			const Candidate* a = &report.candidates[ia];
 			const Candidate* b = &report.candidates[ib];
 			const bool pinA = pinned(*a), pinB = pinned(*b);
 			if (pinA != pinB)
 				return pinA;
-			if (a->info->implVersion != b->info->implVersion)
-				return a->info->implVersion > b->info->implVersion;
-			if (const int byName = _stricmp(a->info->hostName, b->info->hostName))
+			if (a->info.implVersion != b->info.implVersion)
+				return a->info.implVersion > b->info.implVersion;
+			if (a->info.abiMajor != b->info.abiMajor)
+				return a->info.abiMajor > b->info.abiMajor;
+			if (a->info.abiMinor != b->info.abiMinor)
+				return a->info.abiMinor > b->info.abiMinor;
+			if (const int byName = _stricmp(a->info.hostName, b->info.hostName))
 				return byName < 0;
 			return _wcsicmp(a->path.c_str(), b->path.c_str()) < 0;
 		});
 
 		const auto count = static_cast<uint32_t>(report.candidates.size());
 		for (const size_t index : order) {
-			const SWF_Result result = report.candidates[index].info->Activate(count);
+			const SWF_Result result = report.candidates[index].info.Activate(count);
 			if (result == SWF_OK) {
 				report.provider = index;
 				return report;

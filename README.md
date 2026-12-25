@@ -9,7 +9,8 @@ It ships in two ways:
 
 Every copy in the process is a candidate. At SKSE `kPostLoad` they elect one provider: the newest copy that supports the running game version. That provider installs the hooks and serves the API to everyone. The algorithm is in [`src/core/Election.h`](src/core/Election.h).
 
-Status: pre-release (0.x). The ABI is not frozen until 1.0.0.
+Status: pre-release (0.x). An incompatible change of the ABI raises its major number, and a plugin that the provider does not serve is refused
+with a reason. Until 1.0.0 a newer copy may drop an older major, so update both then.
 
 ## Licensing
 
@@ -72,7 +73,8 @@ after the election:
 ```c
 #include "swf/swf_loader.h"  /* C or C++ */
 
-const SWF_Api* api = SWF_Connect(SWF_ABI_MINOR);  /* null: SWF not installed, disabled, or no table for this game version */
+const SWF_Api* api = SWF_Connect(SWF_ABI_MINOR);  /* null: SWF not installed, disabled, no table for this game
+                                                     version, or a provider that does not serve your headers' ABI */
 ```
 
 ```cpp
@@ -84,6 +86,8 @@ if (api.Has(SWF_CAP_STRUCTURE))
 		// event.parent, event.child: on the thread that made the edit
 	});
 ```
+
+`SWF_ConnectOrWhy(SWF_ABI_MINOR, &why)` tells the last case (`SWF_E_UNSUPPORTED`) from the others (`SWF_E_NOT_READY`).
 
 `swf.hpp`'s callbacks take the event's struct (from the event id), and optionally its `swf::Scratch`. A callable with captures is
 copied and kept for the life of the process, because a dispatch already running may still call it after `Unsubscribe`.
@@ -119,9 +123,14 @@ target_link_libraries(MyPlugin PRIVATE swf::embedded)
 
 // SKSE messaging handler
 case SKSE::MessagingInterface::kPostLoad:
-	swfApi = SWF_Embed_OnPostLoad();  // null: disabled, unsupported runtime, or no provider
+	swfApi = SWF_Embed_OnPostLoad();  // null: disabled, unsupported runtime, no provider, or one that does not serve your ABI
 	break;
 ```
+
+Of two copies the newer version wins, and between equal versions the one with the newer ABI.
+Copies of different ABI majors still elect one provider, so the engine is hooked once. The newest copy wins, also over one whose ABI major
+it does not serve. That copy's host gets null from `SWF_Embed_OnPostLoad`, and the log names both versions and which one to update. This
+includes copies of ABI major 1, whose own election and clients see this copy through a second export.
 
 ## Using the API
 
@@ -138,6 +147,9 @@ void OnAttached(const SWF_EventHeader* event, uintptr_t* scratch, void* user)
 SWF_Subscription subscription = 0;
 api->Subscribe(SWF_EVENT_CHILD_ATTACHED, SWF_PHASE_POST, 0, &OnAttached, nullptr, &subscription);
 ```
+
+`Subscribe` and `AddFilter` need the last argument, which gets the handle for `Unsubscribe`. A DLL that has subscribed must stay loaded
+for the life of the process, also after `Unsubscribe`: a dispatch already running may still call it.
 
 Events are synchronous: the callback runs on the writing thread, inside the engine's call, before the engine continues. Keep it
 short, take no lock the engine might hold, and hand heavy work to your own thread.
@@ -213,10 +225,11 @@ Settings live in `Data/SKSE/Plugins/SceneWriterFramework.ini`:
 [Election]
 Disable=0
 PinHost=CommunityShaders.dll   ; try this host's copy first
-PinVersion=0.1.0               ; or a specific version (major.minor.patch[.build])
+PinVersion=0.2.0               ; or a specific version (major.minor.patch[.build])
 ```
 
 The log is `Documents/My Games/Skyrim Special Edition/SKSE/SceneWriterFramework.log` (`Skyrim Special Edition GOG` for the GOG build). Every line names the host DLL and SWF version that wrote it.
+The standalone plugin adds one `summary:` line after the election, with the game version, the provider and its capabilities.
 
 ## Building and testing
 
@@ -233,10 +246,14 @@ The tests cover the frozen ABI layout and the election, with each scenario in it
 - fallback when a candidate fails to activate, and the case where all fail;
 - the INI pin and disable settings;
 - an unsupported runtime;
+- providers of a newer and an older ABI major than a host or client, and the tie between two ABIs at one version;
 - a candidate that loads late;
 - client-only connection, through the C loader;
 - dispatch order;
 - `swf.hpp`: typed subscriptions, kept callables, writes and call arguments.
+
+With `-DSWF_V1_HOST=<swf_host_a.dll of a build of commit e556e17>` they also run beside a copy of ABI major 1, elected before or after it,
+pinned or not, and check that the engine is hooked once.
 
 A dispatch test subscribes hundreds of subscribers to one event and runs nested PRE/POST calls whose scratch spans several arena blocks.
 

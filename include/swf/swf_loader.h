@@ -8,10 +8,11 @@
  *
  *   const SWF_Api* api = SWF_Connect(SWF_ABI_MINOR);
  *   if (!api)
- *       ... // no provider: SceneWriterFramework is not installed, is disabled, or does not support this game version
+ *       ... // no provider (SceneWriterFramework is not installed, is disabled, or does not support this game version), or one
+ *           // that does not serve this header's ABI: SWF_ConnectOrWhy says which
  *
  * A client never activates a provider: it finds the one candidate the election activated, among every
- * loaded module exporting SWF_Candidate_v1 (the SceneWriterFramework plugin, or a mod embedding SWF).
+ * loaded module exporting SWF_Candidate (the SceneWriterFramework plugin, or a mod embedding SWF).
  */
 #pragma once
 
@@ -28,7 +29,7 @@
 extern "C" {
 #endif
 
-/* The active candidate's info, or null if no candidate of this ABI major is active. */
+/* The active candidate's info, or null if no candidate is active. */
 static inline const SWF_CandidateInfo* SWF_FindProvider(void)
 {
 	HMODULE stackModules[512];
@@ -56,7 +57,7 @@ static inline const SWF_CandidateInfo* SWF_FindProvider(void)
 	for (i = 0; i < needed / sizeof(HMODULE) && !provider; ++i) {
 		const SWF_CandidateFn candidate = (SWF_CandidateFn)GetProcAddress(modules[i], SWF_CANDIDATE_EXPORT);
 		const SWF_CandidateInfo* info = candidate ? candidate() : NULL;
-		if (info && info->size >= sizeof(SWF_CandidateInfo) && info->abiMajor == SWF_ABI_MAJOR && info->GetState && info->GetApi &&
+		if (info && info->size >= sizeof(SWF_CandidateInfo) && info->GetState && info->GetApi &&
 			info->GetState() == SWF_STATE_ACTIVE)
 			provider = info;
 	}
@@ -66,12 +67,22 @@ static inline const SWF_CandidateInfo* SWF_FindProvider(void)
 	return provider;
 }
 
-/* The provider's API, or null if there is none or it is older than `abiMinorWanted` (pass SWF_ABI_MINOR, the
- * minor this header declares, unless the client checks api->abiMinor before each newer function). */
-static inline const SWF_Api* SWF_Connect(uint32_t abiMinorWanted)
+/* The provider's API, or null. `why` (optional) gets SWF_OK, SWF_E_NOT_READY when there is no provider, or SWF_E_UNSUPPORTED when
+ * there is one that does not serve this header's ABI major at `abiMinorWanted` or newer: it is older than this header, or so much newer
+ * that it dropped the header's pre-release ABI. SWF_FindProvider's info says which. Pass SWF_ABI_MINOR, the minor this header declares,
+ * unless the client checks api->abiMinor before each newer function. */
+static inline const SWF_Api* SWF_ConnectOrWhy(uint32_t abiMinorWanted, SWF_Result* why)
 {
 	const SWF_CandidateInfo* provider = SWF_FindProvider();
-	return provider ? provider->GetApi(abiMinorWanted) : NULL;
+	const SWF_Api* api = provider ? (const SWF_Api*)provider->GetApi(SWF_ABI_MAJOR, abiMinorWanted) : NULL;
+	if (why)
+		*why = api ? SWF_OK : provider ? SWF_E_UNSUPPORTED : SWF_E_NOT_READY;
+	return api;
+}
+
+static inline const SWF_Api* SWF_Connect(uint32_t abiMinorWanted)
+{
+	return SWF_ConnectOrWhy(abiMinorWanted, NULL);
 }
 
 /* Formats a packed implVersion as "major.minor.patch.build" into `out` (truncated to `size`). Returns `out`. */

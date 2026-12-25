@@ -1,5 +1,7 @@
 // swf_plugin_tests <SceneWriterFramework.dll>: whether SKSE would load the standalone plugin on each game version SWF has tables for.
 // The rules are those of SKSE's PluginManager.cpp (CheckPluginCompatibility).
+#include "swf/swf.h"
+
 #include <Windows.h>
 
 #include <cstdint>
@@ -82,6 +84,7 @@ int main(int argc, char** argv)
 	PluginInfo info{};
 	check(query && query(&se, &info) && info.infoVersion == 1 && info.name && info.name[0], "loads on 1.5.97");
 	check(GetProcAddress(plugin, "SKSEPlugin_Load") != nullptr, "exports SKSEPlugin_Load");
-	check(GetProcAddress(plugin, "SWF_Candidate_v1") != nullptr, "is a candidate");
+	check(GetProcAddress(plugin, SWF_CANDIDATE_EXPORT) != nullptr, "is a candidate");
+	check(GetProcAddress(plugin, "SWF_Candidate_v1") != nullptr, "is a candidate for copies of ABI major 1");
 	return failed ? 1 : 0;
 }

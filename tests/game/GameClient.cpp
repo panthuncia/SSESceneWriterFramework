@@ -93,9 +93,9 @@ namespace
 		static FILE* const file = [] {
 			wchar_t exe[MAX_PATH]{};
 			GetModuleFileNameW(nullptr, exe, MAX_PATH);
-			std::wstring steam(exe);
-			steam = steam.substr(0, steam.find_last_of(L'\\') + 1) + L"steam_api64.dll";
-			const bool gog = GetFileAttributesW(steam.c_str()) == INVALID_FILE_ATTRIBUTES;
+			std::wstring galaxy(exe);
+			galaxy = galaxy.substr(0, galaxy.find_last_of(L'\\') + 1) + L"Galaxy64.dll";
+			const bool gog = GetFileAttributesW(galaxy.c_str()) != INVALID_FILE_ATTRIBUTES;
 			PWSTR documents = nullptr;
 			if (FAILED(SHGetKnownFolderPath(FOLDERID_Documents, KF_FLAG_DEFAULT, nullptr, &documents)))
 				return static_cast<FILE*>(nullptr);
@@ -171,13 +171,19 @@ namespace
 		DWORD needed = 0;
 		uint32_t active = 0;
 		if (EnumProcessModules(GetCurrentProcess(), modules, sizeof(modules), &needed))
-			for (size_t i = 0; i < needed / sizeof(HMODULE) && i < std::size(modules); ++i)
-				if (const auto candidate = reinterpret_cast<SWF_CandidateFn>(GetProcAddress(modules[i], SWF_CANDIDATE_EXPORT)))
-					if (const SWF_CandidateInfo* info = candidate()) {
-						const bool isActive = info->GetState() == SWF_STATE_ACTIVE;
-						Log("candidate %s %s%s", info->hostName, swf::VersionString(info->implVersion).c_str(), isActive ? " (provider)" : "");
-						active += isActive;
-					}
+			for (size_t i = 0; i < needed / sizeof(HMODULE) && i < std::size(modules); ++i) {
+				FARPROC candidate = GetProcAddress(modules[i], SWF_CANDIDATE_EXPORT);
+				if (!candidate)
+					candidate = GetProcAddress(modules[i], "SWF_Candidate_v1");  // a copy of ABI major 1; the fields read here are at the same places
+				if (!candidate)
+					continue;
+				if (const SWF_CandidateInfo* info = reinterpret_cast<SWF_CandidateFn>(candidate)()) {
+					const bool isActive = info->GetState() == SWF_STATE_ACTIVE;
+					Log("candidate %s %s, abi major %u%s", info->hostName, swf::VersionString(info->implVersion).c_str(), info->abiMajor,
+						isActive ? " (provider)" : "");
+					active += isActive;
+				}
+			}
 		return active;
 	}
 

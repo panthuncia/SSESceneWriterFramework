@@ -2,6 +2,7 @@
 // whose code it now leads into. It repairs nothing: another plugin's later hook may still chain to SWF's.
 #include "hooking/Integrity.h"
 
+#include "core/Election.h"
 #include "core/Log.h"
 #include "hooking/Memory.h"
 
@@ -92,11 +93,7 @@ namespace swf::inline SWF_NAMESPACE::hooking
 			const HMODULE module = address ? ModuleAt(address) : nullptr;
 			if (!module)
 				return {};
-			char path[MAX_PATH]{};
-			const DWORD length = GetModuleFileNameA(module, path, MAX_PATH);
-			std::string name(path, length);
-			const auto slash = name.find_last_of("\\/");
-			return slash == std::string::npos ? name : name.substr(slash + 1);
+			return election::detail::ModuleFileName(module);
 		}
 
 		const char* KindName(std::uint32_t kind)

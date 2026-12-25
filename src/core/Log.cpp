@@ -21,11 +21,12 @@ namespace swf::inline SWF_NAMESPACE::log
 		std::atomic<SWF_LogSink> sink{ nullptr };
 		std::mutex fileMutex;
 
-		// The game's folder under My Games, where SKSE writes its logs too. Only the Steam build ships steam_api64.dll.
+		// The game's folder under My Games, where SKSE writes its logs too. GOG's build has one of its own, and only it ships GOG's
+		// client library.
 		const wchar_t* GameFolder()
 		{
-			const std::wstring steam = election::detail::ExeDirectory() + L"steam_api64.dll";
-			return GetFileAttributesW(steam.c_str()) == INVALID_FILE_ATTRIBUTES ? L"Skyrim Special Edition GOG" : L"Skyrim Special Edition";
+			const std::wstring galaxy = election::detail::ExeDirectory() + L"Galaxy64.dll";
+			return GetFileAttributesW(galaxy.c_str()) == INVALID_FILE_ATTRIBUTES ? L"Skyrim Special Edition" : L"Skyrim Special Edition GOG";
 		}
 
 		std::filesystem::path DefaultPath()
@@ -83,13 +84,9 @@ namespace swf::inline SWF_NAMESPACE::log
 	{
 		static const std::string name = [] {
 			HMODULE module = nullptr;
-			GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-				reinterpret_cast<LPCSTR>(&HostName), &module);
-			char path[MAX_PATH];
-			const DWORD length = GetModuleFileNameA(module, path, MAX_PATH);
-			std::string full(path, length);
-			const auto slash = full.find_last_of("\\/");
-			return slash == std::string::npos ? full : full.substr(slash + 1);
+			GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+				reinterpret_cast<LPCWSTR>(&HostName), &module);
+			return election::detail::ModuleFileName(module);
 		}();
 		return name.c_str();
 	}
