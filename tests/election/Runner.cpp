@@ -275,7 +275,7 @@ namespace
 		CHECK(next.Installs() == 1 && Installs(hosts) == 0);
 		CHECK(!client.Connect() && client.Why() == SWF_E_UNSUPPORTED && client.NextMajor());
 		CHECK(Logged("election: swf_host_a.dll is built for ABI 2, which swf_host_f.dll does not serve"));
-		CHECK(Logged("refused a plugin that needs ABI 2.0"));
+		CHECK(Logged(("refused a plugin that needs ABI " + std::to_string(SWF_ABI_MAJOR) + "." + std::to_string(SWF_ABI_MINOR)).c_str()));
 		return 0;
 	}
 

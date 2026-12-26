@@ -38,7 +38,7 @@ extern "C" {
 #endif
 
 #define SWF_ABI_MAJOR 2
-#define SWF_ABI_MINOR 1
+#define SWF_ABI_MINOR 2
 
 /* Frozen for every ABI major: the name of the export every candidate provides. */
 #define SWF_CANDIDATE_EXPORT "SWF_Candidate"
@@ -515,7 +515,10 @@ typedef struct SWF_CallEvent
                                                   * NiAVObject::TintScenegraph ask it right before they store the data (+0x68).
                                                   * A plugin's store is inlined, and nothing else tells of it: the data is
                                                   * there once the asking thread has gone on */
-#define SWF_HOOK_COUNT 84
+/* SWF_CAP_NODE_CALLS */
+#define SWF_HOOK_DISABLE_COMMAND 84           /* 0x34cb00, the script command Disable (8 arguments, the reference third) ->
+                                               * bool: with a fade, the 3D's LOD type set to 9 (+0x153) inline */
+#define SWF_HOOK_COUNT 85
 
 /* Event callback. `scratch` points to SWF_SCRATCH_WORDS words private to this subscription
  * and this engine call, zeroed before the first dispatch. For a PRE|POST subscription they

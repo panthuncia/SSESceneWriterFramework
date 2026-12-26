@@ -3,6 +3,12 @@
 Every change of the ABI raises the version, and every incompatible one raises the ABI's major. Before 1.0.0 a newer copy need not serve the
 older majors.
 
+## 0.2.2 (unreleased)
+
+ABI 2.2.
+
+- `SWF_HOOK_DISABLE_COMMAND`: the script command Disable, which sets a reference's fade type inline as Papyrus' Disable does.
+
 ## 0.2.1 (unreleased)
 
 ABI 2.1.
